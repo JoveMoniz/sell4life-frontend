@@ -112,13 +112,15 @@
     const visitorId = getVisitorId();
     const { id: sessionId, isNewSession } = getSession();
     const { utm, referrer } = getUtmAndReferrer(isNewSession);
-    const { userId, isInternal } = getUserContext();
+    const { isInternal } = getUserContext();
 
     function baseEnvelope(type, extra) {
       return {
         sessionId,
         visitorId,
-        userId,
+        // Read fresh, not the page-load value — the visitor may have
+        // signed in or out since (e.g. guest checkout logs them in).
+        userId: getUserContext().userId,
         isInternal,
         type,
         path: location.pathname,
@@ -176,7 +178,7 @@
         fetch(`${API}/interactions/ping`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId, path: location.pathname }),
+          body: JSON.stringify({ sessionId, path: location.pathname, userId: getUserContext().userId }),
           keepalive: true,
         }).catch(() => {});
       } catch { /* never throw */ }

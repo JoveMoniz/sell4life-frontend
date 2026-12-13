@@ -690,6 +690,37 @@ function liveCurrentLabel(v) {
   return livePageLabel(v.currentPath, v.currentTitle);
 }
 
+// Who the visitor is, as far as we know right now:
+// - signed in: their name/email ("Guest checkout" if the account was
+//   auto-created by guest checkout and never claimed)
+// - not signed in but placed/started an order this visit: the email they
+//   checked out with (guest checkout with an email that belongs to an
+//   existing account doesn't log them in)
+// - signed in earlier this visit, signed out since: noted, shown as Guest
+function renderLiveWho(v) {
+  const fmtMoney = (n) => `£${Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const orderLine = v.order
+    ? `<div class="an-live-sub">${v.order.status === 'paid'
+      ? `<span class="an-live-tag acct" style="margin-left:0">Ordered</span> ${fmtMoney(v.order.total)}`
+      : `<span class="an-live-tag new" style="margin-left:0">At payment</span> ${fmtMoney(v.order.total)}`}</div>`
+    : '';
+
+  if (v.user) {
+    const tag = v.user.guestAccount
+      ? '<span class="an-live-tag new">Guest checkout</span>'
+      : '<span class="an-live-tag acct">Account</span>';
+    const label = v.user.guestAccount ? 'Guest' : (v.user.name || v.user.email);
+    return `<div class="an-live-who">${esc(label)}${tag}</div>`
+      + (v.user.email && v.user.email !== label ? `<div class="an-live-sub">${esc(v.user.email)}</div>` : '')
+      + orderLine;
+  }
+
+  let html = `<div class="an-live-who">Guest<span class="an-live-tag ${v.isNewVisitor ? 'new' : 'ret'}">${v.isNewVisitor ? 'New' : 'Returning'}</span></div>`;
+  if (v.order?.email) html += `<div class="an-live-sub">Checkout email: ${esc(v.order.email)}</div>`;
+  else if (v.signedOutFrom) html += `<div class="an-live-sub">Signed out — was ${esc(v.signedOutFrom.email || v.signedOutFrom.name)}</div>`;
+  return html + orderLine;
+}
+
 function renderLiveVisitors(data) {
   const countEl = document.getElementById('an-realtime-count');
   if (countEl) countEl.textContent = `${data.activeVisitors} active visitor${data.activeVisitors === 1 ? '' : 's'} right now`;
@@ -707,9 +738,7 @@ function renderLiveVisitors(data) {
   el.innerHTML = rows.map((v) => {
     const idle = (Date.now() - new Date(v.lastSeenAt).getTime()) / 1000 > LIVE_IDLE_SEC;
 
-    const who = v.user
-      ? `<div class="an-live-who">${esc(v.user.name || v.user.email)}<span class="an-live-tag acct">Account</span></div>${v.user.name && v.user.email ? `<div class="an-live-sub">${esc(v.user.email)}</div>` : ''}`
-      : `<div class="an-live-who">Guest<span class="an-live-tag ${v.isNewVisitor ? 'new' : 'ret'}">${v.isNewVisitor ? 'New' : 'Returning'}</span></div>`;
+    const who = renderLiveWho(v);
 
     const nowLabel = liveCurrentLabel(v);
     const gated = (!v.user && isGatedAccountPath(v.currentPath)) ? GATED_NOTE : '';
