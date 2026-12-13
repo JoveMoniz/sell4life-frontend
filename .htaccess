@@ -17,3 +17,10 @@ ErrorDocument 404 /404.html
   Header unset ETag
   FileETag None
 </FilesMatch>
+
+# HTML pages: browsers must check for a newer version on every load
+# (unchanged pages come back as a quick "not modified"), so site updates
+# reach visitors straight away instead of stale copies being reused for days.
+<FilesMatch "\.html?$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
