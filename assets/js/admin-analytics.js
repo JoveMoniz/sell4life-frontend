@@ -721,7 +721,68 @@ function renderLiveWho(v) {
   return html + orderLine;
 }
 
+// Every step of the visit. Long journeys collapse to the start + the
+// latest steps, with a toggle to see the whole path; which rows are
+// expanded survives the 10s refresh.
+const LIVE_JOURNEY_HEAD = 2;
+const LIVE_JOURNEY_TAIL = 8;
+const liveExpanded = new Set();
+
+function renderLiveJourney(v) {
+  const raw = v.trail || [];
+  // A product page logs a generic pageview immediately followed by a
+  // named product_view for the same path — show that as one step.
+  const merged = raw.filter((e, i, arr) =>
+    !(e.type === 'pageview' && arr[i + 1]?.type === 'product_view' && arr[i + 1].path === e.path));
+
+  // Same page several times in a row (reloads, back/forward) → one step ×N.
+  const steps = [];
+  merged.forEach((e) => {
+    const label = liveStepLabel(e);
+    const prev = steps[steps.length - 1];
+    if (prev && prev.label === label && prev.e.type === e.type) { prev.count++; prev.e = e; return; }
+    steps.push({ e, label, count: 1 });
+  });
+  if (!steps.length) return '<span class="an-empty">—</span>';
+
+  const stepHtml = (s, isCurrent) => {
+    const cls = s.e.type === 'purchase' ? 'buy'
+      : (s.e.type === 'add_to_cart' || s.e.type === 'checkout_start') ? 'shop' : '';
+    const time = new Date(s.e.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const tip = esc(`${time} · ${s.e.path}`).replace(/"/g, '&quot;');
+    return `<span class="an-live-step ${cls}${isCurrent ? ' current' : ''}" title="${tip}">${esc(s.label)}${s.count > 1 ? ` ×${s.count}` : ''}</span>`;
+  };
+  const arrow = '<span class="an-live-arrow">→</span>';
+  const last = steps.length - 1;
+  const sid = esc(v.sessionId).replace(/"/g, '&quot;');
+
+  const collapsible = steps.length > LIVE_JOURNEY_HEAD + LIVE_JOURNEY_TAIL + 1;
+  const expanded = liveExpanded.has(v.sessionId);
+  let body;
+  if (!collapsible || expanded) {
+    body = steps.map((s, i) => stepHtml(s, i === last)).join(arrow);
+    if (collapsible) body += ` <button type="button" class="an-live-more" data-sid="${sid}">Show less</button>`;
+  } else {
+    const hiddenCount = steps.length - LIVE_JOURNEY_HEAD - LIVE_JOURNEY_TAIL;
+    body = steps.slice(0, LIVE_JOURNEY_HEAD).map((s) => stepHtml(s, false)).join(arrow)
+      + arrow + `<button type="button" class="an-live-more" data-sid="${sid}">+${hiddenCount} more</button>` + arrow
+      + steps.slice(-LIVE_JOURNEY_TAIL).map((s, i, a) => stepHtml(s, i === a.length - 1)).join(arrow);
+  }
+  return `<div class="an-live-trail">${body}</div><div class="an-live-sub">${steps.length} step${steps.length === 1 ? '' : 's'} this visit</div>`;
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.an-live-more');
+  if (!btn) return;
+  const sid = btn.dataset.sid;
+  if (liveExpanded.has(sid)) liveExpanded.delete(sid); else liveExpanded.add(sid);
+  if (lastLiveData) renderLiveVisitors(lastLiveData);
+});
+
+let lastLiveData = null;
+
 function renderLiveVisitors(data) {
+  lastLiveData = data;
   const countEl = document.getElementById('an-realtime-count');
   if (countEl) countEl.textContent = `${data.activeVisitors} active visitor${data.activeVisitors === 1 ? '' : 's'} right now`;
   const updEl = document.getElementById('an-live-updated');
@@ -744,19 +805,7 @@ function renderLiveVisitors(data) {
     const gated = (!v.user && isGatedAccountPath(v.currentPath)) ? GATED_NOTE : '';
     const now = `<div class="an-live-now">${esc(nowLabel)}</div>${nowLabel !== v.currentPath ? `<div class="an-live-sub">${esc(v.currentPath)}</div>` : ''}${gated}`;
 
-    // A product page logs a generic pageview immediately followed by a
-    // named product_view for the same path — show that as one step.
-    const trail = (v.trail || []).filter((e, i, arr) =>
-      !(e.type === 'pageview' && arr[i + 1]?.type === 'product_view' && arr[i + 1].path === e.path));
-    const hidden = Math.max(0, (v.totalSteps || 0) - (v.trail || []).length);
-    const steps = trail.map((e, i) => {
-      const cls = e.type === 'purchase' ? 'buy'
-        : (e.type === 'add_to_cart' || e.type === 'checkout_start') ? 'shop' : '';
-      const current = i === trail.length - 1 ? ' current' : '';
-      const time = new Date(e.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      return `<span class="an-live-step ${cls}${current}" title="${esc(`${time} · ${e.path}`).replace(/"/g, '&quot;')}">${esc(liveStepLabel(e))}</span>`;
-    }).join('<span class="an-live-arrow">→</span>');
-    const journey = `<div class="an-live-trail">${hidden ? `<span class="an-live-sub" style="margin:0">+${hidden} earlier →</span>` : ''}${steps || '<span class="an-empty">—</span>'}</div>`;
+    const journey = renderLiveJourney(v);
 
     const source = `${esc(SOURCE_LABELS[v.trafficSource] || v.trafficSource || '—')}${
       v.utmCampaign ? `<div class="an-live-sub">${esc(v.utmCampaign)}${v.utmSource ? ` (${esc(v.utmSource)})` : ''}</div>`
