@@ -227,7 +227,7 @@ window.__quickAddLoaded = true;
 
   function setPrice(n) {
     const el = modal?.querySelector('.qa-price');
-    const fmtPrice = window.s4lFormatPrice || ((v) => `£${Number(v || 0).toFixed(2)}`);
+    const fmtPrice = window.s4lFormatPrice || ((v) => `£${Number(v || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
     if (el && el.style.display !== 'none') el.textContent = fmtPrice(n);
   }
 

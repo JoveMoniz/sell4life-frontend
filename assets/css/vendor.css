@@ -1071,6 +1071,14 @@ Vendor Products
   flex-shrink: 0;
 }
 
+.filter-count {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+  flex-basis: 100%;
+}
+
 /* keep vendor-filters for any other pages that use it */
 .vendor-filters {
   display: flex;
@@ -1525,10 +1533,23 @@ Vendor Products
 
 /* pop up messagee*/
 
-.toast {
+/* Selector is #toast (not .toast) to match layout.css's #toast rule's
+   specificity exactly — vendor pages load both stylesheets on the same
+   #toast element, and with a class selector here the id selector in
+   layout.css won on every property declared there (box model included),
+   while anything only declared here (like this rule's own width/height)
+   came from neither and fell back to the UA default. That let layout.css's
+   top:110px (here) and bottom:68% (layout.css, uncontested) apply at the
+   same time, which stretches a fixed-position box to fill the gap between
+   them — a huge coloured strip, not a small toast. bottom/width are set
+   explicitly below to cancel layout.css's versions now that equal
+   specificity + later load order lets every property here win outright. */
+#toast {
   position: fixed;
   top: 110px;
+  bottom: auto;
   left: 50%;
+  width: auto;
   max-width: min(420px, 90vw);
   text-align: center;
   background: #1b7f79;
@@ -1537,23 +1558,17 @@ Vendor Products
   border-radius: 6px;
   font-size: 14px;
   opacity: 0;
-  /* Two transforms were previously declared on this rule — the second
-     (translateY, for the slide-in effect) silently overwrote the first
-     (translateX(-50%), which centers the box against left:50%). With no
-     centering transform actually applied, the box sat with its left edge
-     pinned to viewport-center and grew rightward instead of centering —
-     for a longer message this read as a giant, off-center toast. */
   transform: translate(-50%, 20px);
   transition: all 0.3s ease;
   z-index: 9999;
 }
 
-.toast.show {
+#toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
 }
 
-.toast.error {
+#toast.error {
   background: #c0392b;
 }
 
@@ -2134,6 +2149,13 @@ Vendor Products
 }
 
 .txn-summary .stat-card.txn-founding-active h3 { color: #854d0e; }
+
+.txn-card-sub {
+  color: #b45309;
+  font-size: 0.7rem;
+  line-height: 1.3;
+  margin-top: 4px;
+}
 
 .txn-summary .stat-card {
   flex: 1;
@@ -2829,17 +2851,8 @@ Vendor Products
   display: none;
 }
 
-.vendor-hamburger {
-  background: none;
-  border: none;
-  color: #fff;
-  font-size: 1.5rem;
-  cursor: pointer;
-  padding: 6px 8px;
-  line-height: 1;
-  flex-shrink: 0;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+.vendor-mobile-fab {
+  display: none;
 }
 
 .vendor-bar-identity {
@@ -2875,7 +2888,6 @@ Vendor Products
 
 /* Dropdown nav panel */
 .vendor-mobile-nav {
-  display: none;
   position: fixed;
   top: 52px;
   left: 0;
@@ -2883,10 +2895,20 @@ Vendor Products
   z-index: 299;
   background: #155e59;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  transform-origin: top center;
+  transform: scale(0.85);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.3s ease, opacity 0.22s ease, visibility 0s linear 0.3s;
 }
 
 .vendor-mobile-nav.open {
-  display: block;
+  transform: scale(1);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 0.3s ease, opacity 0.22s ease, visibility 0s linear 0s;
 }
 
 .vendor-mobile-nav a {
@@ -2984,6 +3006,40 @@ Vendor Products
     align-items: center;
     gap: 10px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Floating menu trigger — vertically centered on the left edge so it's
+     reachable with the same thumb holding the phone, instead of requiring
+     a stretch (or a second hand) to the top-left corner on a tall screen. */
+  .vendor-mobile-fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 50%;
+    left: 14px;
+    transform: translateY(-50%);
+    z-index: 300;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(31, 111, 106, 0.15);
+    color: #1f6f6a;
+    border: 0.6px solid rgba(31, 111, 106, 0.85);
+    backdrop-filter: blur(2px);
+    font-size: 1.3rem;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: color 0.25s ease, border-color 0.25s ease;
+  }
+
+  /* The panel behind it is the same teal, so the icon/border need to flip
+     to white while it's open or the button visually disappears against it. */
+  .vendor-mobile-nav.open ~ .vendor-mobile-fab {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.85);
   }
 
   /* Desktop sidebar hidden on mobile — dropdown nav takes over */
@@ -3888,6 +3944,14 @@ body.vp-marquee-active {
   font-size: 0.78rem;
   color: #aaa;
   text-decoration: line-through;
+}
+
+/* Casual sellers: "Bought new for £X" is a plain fact, not a struck-through
+   sale price like the professional/enterprise RRP — matches product.css's
+   .pd-compare-plain treatment on the buyer-facing product page. */
+.vp-compare-plain {
+  font-size: 0.78rem;
+  color: #aaa;
 }
 
 /* USD-equivalent shown alongside a £ figure — US-warehouse products only
@@ -6951,3 +7015,4 @@ body.vp-marquee-active {
 .rec-edit-revert-link:hover {
   color: var(--s4l-primary);
 }
+

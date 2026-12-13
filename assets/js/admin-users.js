@@ -181,7 +181,7 @@ function buildUserPanel(user) {
         <div>
           <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:6px">Activity</div>
           <div><strong>Orders:</strong> ${user.orderCount || 0}</div>
-          <div><strong>Total spent:</strong> £${(user.totalSpent || 0).toFixed(2)}</div>
+          <div><strong>Total spent:</strong> £${(user.totalSpent || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           <div><strong>Last login:</strong> ${lastLogin}</div>
         </div>
 

@@ -2568,6 +2568,21 @@ function bindShippingScope() {
 }
 
 // ======================================================
+// SHIPS FROM (editable, casual/refurbished only — see ships-from-section
+// in edit-product.html; professional/enterprise keep the read-only
+// CJ-detected field instead, populated elsewhere in this file)
+// ======================================================
+
+function bindShipsFrom() {
+  const el = document.getElementById('product-ships-from-editable');
+  if (!el) return;
+  if (Array.isArray(window.S4L_COUNTRIES)) {
+    el.innerHTML = window.S4L_COUNTRIES
+      .map(c => `<option value="${c.code}">${c.name}</option>`).join('');
+  }
+}
+
+// ======================================================
 // STATUS RADIO VISUAL
 // ======================================================
 
@@ -2677,6 +2692,17 @@ async function loadProduct() {
     const dc = window.editProductDisplayCurrency;
     if (p.price !== undefined)        setVal('product-price', vendorAmountFromGbp(p.price, dc).toFixed(2));
     if (p.comparePrice !== undefined)  setVal('product-compare-price', vendorAmountFromGbp(p.comparePrice, dc).toFixed(2));
+
+    // Casual sellers list real secondhand items, so "RRP" (framed as a sale
+    // discount) doesn't fit — relabel as what it actually means for them:
+    // the original new price, shown plain on the product page rather than
+    // crossed out like a professional/enterprise discount does.
+    if (localStorage.getItem('s4l_vendorType') === 'casual') {
+      const cpLabel = document.getElementById('cp-label-text');
+      const cpHint  = document.getElementById('cp-label-hint');
+      if (cpLabel) cpLabel.textContent = 'Bought new for';
+      if (cpHint)  cpHint.textContent  = 'Shown to buyers for comparison, not crossed out';
+    }
     if (p.costPrice !== undefined)     setVal('product-cost-price', vendorAmountFromGbp(p.costPrice, dc).toFixed(2));
     // shipIncluded (when explicitly set) takes priority over shippingCost
     // for deriving the mode shown here — it's what checkout actually
@@ -2800,6 +2826,7 @@ async function loadProduct() {
     if (freeReturnsCb) freeReturnsCb.checked = typeof p.freeReturns === 'boolean' ? p.freeReturns : !!p.vendorFreeReturns;
     setVal('product-supplier', p.supplier);
     setVal('product-supplier-url', p.supplierUrl);
+    setVal('product-item-location', p.itemLocation);
     // Read-only — set by CJ sync/import, never submitted back from this form.
     if (p.shippingOriginCountry) {
       const row = document.getElementById('product-ships-from-row');
@@ -2807,6 +2834,11 @@ async function loadProduct() {
       const names = { CN: 'China', US: 'United States', GB: 'United Kingdom', DE: 'Germany' };
       setVal('product-ships-from', names[p.shippingOriginCountry] || p.shippingOriginCountry);
     }
+    // Editable version (casual/refurbished) — defaults to whatever's already
+    // saved on the product (which itself defaults to the vendor's own
+    // country at creation time, see products.js).
+    const shipsFromEditable = document.getElementById('product-ships-from-editable');
+    if (shipsFromEditable && p.shippingOriginCountry) shipsFromEditable.value = p.shippingOriginCountry;
 
     // Refurbished fields
     if (p.conditionGrade)     { const el = document.getElementById('refurb-condition-grade'); if (el) el.value = p.conditionGrade; }
@@ -2942,6 +2974,8 @@ if (form) {
       freeReturns:      !!document.getElementById('product-free-returns')?.checked,
       supplier:         val('product-supplier') || '',
       supplierUrl:      val('product-supplier-url') || '',
+      shippingOriginCountry: val('product-ships-from-editable') || undefined,
+      itemLocation:     val('product-item-location') || '',
       seoTitle:         val('product-seo-title') || undefined,
       seoDescription:   val('product-seo-desc')  || undefined,
       active,
@@ -3020,6 +3054,7 @@ function initEditProduct() {
   bindCondition();
   bindShippingMode();
   bindShippingScope();
+  bindShipsFrom();
   bindImageUploads();
   bindVideoSlots();
   bindTagSuggestions();

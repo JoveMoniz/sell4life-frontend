@@ -115,7 +115,7 @@ function renderGrid(products) {
           ? `<img class="vp-card-img" src="${p.images[0]}" alt="${escHtml(p.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
           : '';
       const placeholder = `<div class="vp-card-img-placeholder" ${img ? 'style="display:none"' : ''}><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v9l9 4 9-4V8"/><path d="M12 12v9"/></svg></div>`;
-      const price = p.price != null ? `£${Number(p.price).toFixed(2)}` : '—';
+      const price = p.price != null ? `£${Number(p.price).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—';
       const stock = p.stock != null ? `${p.stock} in stock` : '';
       const category = p.category || '';
       const created = new Date(p.createdAt).toLocaleDateString('en-GB', {

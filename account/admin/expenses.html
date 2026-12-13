@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Platform Expenses | Admin</title>
+    <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
+    <link rel="stylesheet" href="/assets/css/admin.css?v=20261210b" />
+    <style>
+      #logoutBtn { padding: 5px 10px; font-size: 12px; font-weight: 500; }
+
+      .ex-body { max-width: 1200px; margin: 0 auto; padding: 0 20px 60px; }
+      .ex-intro { font-size: 13px; color: #6b7280; margin: 0 0 16px; max-width: 760px; line-height: 1.5; }
+
+      .ex-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 0 14px; }
+      .ex-tab-btn {
+        padding: 5px 14px; border: 1px solid #d1d5db; border-radius: 6px;
+        background: #fff; font-size: 13px; cursor: pointer;
+        transition: background .12s, color .12s, border-color .12s;
+      }
+      .ex-tab-btn.active, .ex-tab-btn:hover { background: #0b6b6a; color: #fff; border-color: #0b6b6a; }
+
+      .ex-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+      .ex-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; background: #fff; }
+      .ex-card-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; margin-bottom: 6px; }
+      .ex-card-value { font-size: 20px; font-weight: 800; color: #991b1b; }
+      .ex-card-sub { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+      .ex-card.total .ex-card-value { color: #111827; font-size: 24px; }
+
+      .ex-manual-wrap { margin-bottom: 18px; }
+      .ex-manual-toggle {
+        padding: 6px 14px; border: 1px solid #d1d5db; border-radius: 6px;
+        background: #fff; font-size: 13px; cursor: pointer;
+      }
+      .ex-manual-toggle:hover { border-color: #0b6b6a; color: #0b6b6a; }
+      .ex-manual-panel {
+        display: none; margin-top: 10px; padding: 14px 16px;
+        background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; max-width: 480px;
+      }
+      .ex-manual-panel.is-open { display: block; }
+      .ex-manual-note { font-size: 12px; color: #92400e; margin: 0 0 10px; }
+      .ex-manual-row { margin-bottom: 10px; }
+      .ex-manual-input {
+        width: 100%; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 6px;
+        font-size: 13px; box-sizing: border-box;
+      }
+      .ex-manual-submit {
+        padding: 6px 16px; border: none; border-radius: 6px;
+        background: #0b6b6a; color: #fff; font-size: 13px; cursor: pointer;
+      }
+      .ex-manual-submit:disabled { background: #9ca3af; cursor: not-allowed; }
+      .ex-manual-msg { font-size: 12px; margin-left: 10px; }
+
+      .ex-table-wrap { overflow-x: auto; }
+      .ex-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
+      .ex-table th {
+        text-align: left; padding: 8px 10px; background: #f9fafb;
+        border-bottom: 1px solid #e5e7eb; font-size: 11px; font-weight: 700;
+        text-transform: uppercase; color: #6b7280; white-space: nowrap;
+      }
+      .ex-table td { padding: 9px 10px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+      .ex-table tr:last-child td { border-bottom: none; }
+      .ex-table tr:hover td { background: #f9fafb; }
+      .ex-num { text-align: right; font-variant-numeric: tabular-nums; }
+      .ex-loading, .ex-empty { color: #9ca3af; text-align: center; padding: 30px; font-size: 14px; }
+
+      .ex-type-pill {
+        display: inline-block; padding: 1px 8px; border-radius: 10px;
+        font-size: 11px; font-weight: 600;
+      }
+      .ex-type-pill.goodwill_refund        { background: #fee2e2; color: #991b1b; }
+      .ex-type-pill.stripe_refund_fee_loss { background: #fef3c7; color: #92400e; }
+      .ex-type-pill.dispute_fee            { background: #ede9fe; color: #5b21b6; }
+      .ex-type-pill.other                  { background: #e5e7eb; color: #374151; }
+    </style>
+  </head>
+
+  <body class="admin">
+
+    <!-- TOP BAR -->
+    <div class="admin-sticky">
+      <div class="admin-top">
+        <header class="admin-header">
+          <a href="/index.html" class="admin-logo">
+            <span class="logo-dollar">$</span>
+            <span class="logo-text">ell</span>
+            <span class="logo-four">4</span>
+            <span class="logo-text">Life</span>
+          </a>
+        </header>
+        <div class="admin-title">
+          <a href="/account/admin/index.html" class="admin-back">← dashboard</a>
+          <h1>Platform Expenses</h1>
+        </div>
+        <button id="logoutBtn">Log out</button>
+      </div>
+    </div>
+
+    <div class="ex-body">
+      <p class="ex-intro">
+        Real money the platform absorbs rather than the buyer or vendor — Stripe's processing fee on a
+        refunded/cancelled order (never returned by Stripe), platform-paid goodwill refunds, Stripe's
+        fixed dispute fee, and any ad-hoc cost logged by hand below. The first three are written
+        automatically the moment they happen; this is a permanent record, separate from the
+        <a href="/account/admin/financials.html">Financials</a> page's live-recomputed totals.
+        Entries from before this page existed won't appear until you run "Backfill historical
+        data" once below — safe to run more than once, it never creates duplicates.
+      </p>
+
+      <!-- PERIOD FILTER -->
+      <div class="ex-tabs">
+        <button type="button" class="ex-tab-btn active" data-period="all">All Time</button>
+        <button type="button" class="ex-tab-btn" data-period="today">Today</button>
+        <button type="button" class="ex-tab-btn" data-period="week">This Week</button>
+        <button type="button" class="ex-tab-btn" data-period="month">This Month</button>
+        <button type="button" class="ex-tab-btn" data-period="quarter">This Quarter</button>
+        <button type="button" class="ex-tab-btn" data-period="year">Year to Date</button>
+      </div>
+      <div id="filterCount" class="filter-count"></div>
+
+      <div class="ex-cards" id="ex-cards">
+        <div class="ex-card total">
+          <div class="ex-card-label">Total Absorbed</div>
+          <div class="ex-card-value" id="ex-grand-total">—</div>
+        </div>
+        <div class="ex-card">
+          <div class="ex-card-label">Goodwill Refunds</div>
+          <div class="ex-card-value" id="ex-total-goodwill_refund">—</div>
+          <div class="ex-card-sub" id="ex-count-goodwill_refund"></div>
+        </div>
+        <div class="ex-card">
+          <div class="ex-card-label">Stripe Fee (Refunds)</div>
+          <div class="ex-card-value" id="ex-total-stripe_refund_fee_loss">—</div>
+          <div class="ex-card-sub" id="ex-count-stripe_refund_fee_loss"></div>
+        </div>
+        <div class="ex-card">
+          <div class="ex-card-label">Dispute Fees</div>
+          <div class="ex-card-value" id="ex-total-dispute_fee">—</div>
+          <div class="ex-card-sub" id="ex-count-dispute_fee"></div>
+        </div>
+        <div class="ex-card">
+          <div class="ex-card-label">Other</div>
+          <div class="ex-card-value" id="ex-total-other">—</div>
+          <div class="ex-card-sub" id="ex-count-other"></div>
+        </div>
+      </div>
+
+      <!-- MANUAL "OTHER" ENTRY -->
+      <div class="ex-manual-wrap">
+        <button type="button" class="ex-manual-toggle" id="ex-backfill-btn">Backfill historical data</button>
+        <span class="ex-manual-msg" id="ex-backfill-msg"></span>
+        <button type="button" class="ex-manual-toggle" id="ex-manual-toggle" style="margin-left:8px">+ Log a manual cost</button>
+        <div class="ex-manual-panel" id="ex-manual-panel">
+          <p class="ex-manual-note">
+            For a cost that isn't an automatic goodwill refund, refund fee, or dispute fee —
+            e.g. a one-off manual compensation. Always filed under "Other", always GBP.
+          </p>
+          <div class="ex-manual-row">
+            <input type="number" id="ex-manual-amount" class="ex-manual-input" placeholder="Amount (£)" min="0" step="0.01" />
+          </div>
+          <div class="ex-manual-row">
+            <input type="text" id="ex-manual-note-input" class="ex-manual-input" placeholder="Note — what this cost was for (required)" />
+          </div>
+          <button type="button" class="ex-manual-submit" id="ex-manual-submit">Log Cost</button>
+          <span class="ex-manual-msg" id="ex-manual-msg"></span>
+        </div>
+      </div>
+
+      <div class="ex-table-wrap">
+        <table class="ex-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th class="ex-num">Amount</th>
+              <th>Order</th>
+              <th>Vendor</th>
+              <th>Note</th>
+              <th>Logged By</th>
+            </tr>
+          </thead>
+          <tbody id="ex-table-body">
+            <tr><td colspan="7" class="ex-loading">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/icons.js"></script>
+    <script src="/assets/js/client-info.js"></script>
+    <script src="/assets/js/require-admin.js"></script>
+    <script type="module" src="/assets/js/admin-expenses.js?v=20261210a"></script>
+    <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
+  </body>
+</html>

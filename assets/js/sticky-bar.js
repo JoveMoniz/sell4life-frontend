@@ -166,6 +166,7 @@
       .s4l-sep           { height: 24px; width: 1.5px; }
       .s4l-arrow-up      { font-size: 24px; -webkit-text-stroke: 0.6px #0b6b6a; transform: scaleY(1.4); display: inline-block; }
       .s4l-sticky-btn svg { stroke-width: 2.6; }
+      .s4l-home-btn svg   { stroke-width: 1.6; }
       .s4l-basket-circle { width: 36px; height: 36px; border-width: 2px; border-color: rgba(11,107,106,0.85); }
       .s4l-account-avatar { width: 36px; height: 36px; font-size: 14px; font-weight: 900; }
       .s4l-basket-circle svg { opacity: 1; stroke-width: 2.2; }
@@ -184,6 +185,11 @@
     bar.className = 's4l-sticky-bar';
     bar.innerHTML = `
       <div class="s4l-bar-inner">
+        <button class="s4l-sticky-btn s4l-home-btn" aria-label="Home">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6 8 6"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>
+        </button>
+        <div class="s4l-sep"></div>
+
         <button class="s4l-pill s4l-pill-vendor" aria-label="Vendor orders">
           <span class="s4l-pill-inner"></span>
         </button>
@@ -328,6 +334,7 @@
     loadNotifications();
 
     // ── Actions ───────────────────────────────────────────────
+    bar.querySelector('.s4l-home-btn').addEventListener('click',   () => { window.location.href = '/'; });
     bar.querySelector('.s4l-top-btn').addEventListener('click',    () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
     // Account dropdown — replicates the header's account-dropdown (same links,

@@ -2269,6 +2269,23 @@ function bindShippingScope() {
 }
 
 // ======================================================
+// SHIPS FROM (editable, refurbished only — see ships-from-section in
+// add-product.html; defaults to the vendor's own country once vendorLoaded
+// fires, in add-product.html itself, unless the vendor already changed it)
+// ======================================================
+
+function bindShipsFrom() {
+  const el = document.getElementById('product-ships-from-editable');
+  if (!el) return;
+  if (Array.isArray(window.S4L_COUNTRIES)) {
+    el.innerHTML = window.S4L_COUNTRIES
+      .map(c => `<option value="${c.code}">${c.name}</option>`).join('');
+  }
+  el.value = 'GB';
+  el.addEventListener('change', () => { el.dataset.userSet = '1'; });
+}
+
+// ======================================================
 // STATUS RADIO VISUAL
 // ======================================================
 
@@ -2351,6 +2368,7 @@ function initAddProduct() {
   bindSubcategory();
   bindShippingMode();
   bindShippingScope();
+  bindShipsFrom();
   bindImageUploads();
   bindVideoSlots();
   bindTagSuggestions();
@@ -2479,6 +2497,8 @@ if (form) {
       freeReturns:      !!document.getElementById('product-free-returns')?.checked,
       supplier:         document.getElementById('product-supplier')?.value.trim() || undefined,
       supplierUrl:      document.getElementById('product-supplier-url')?.value.trim() || undefined,
+      shippingOriginCountry: document.getElementById('product-ships-from-editable')?.value || undefined,
+      itemLocation:     document.getElementById('product-item-location')?.value.trim() || '',
       seoTitle,
       seoDescription:  seoDesc,
       active,

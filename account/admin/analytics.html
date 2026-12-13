@@ -68,6 +68,30 @@
         box-shadow: 0 0 0 0 rgba(21,128,61,.6);
         animation: an-pulse 2s infinite;
       }
+      .an-live-updated { margin-left: auto; font-weight: 400; font-size: 12px; opacity: .7; }
+
+      /* ── Live visitors ── */
+      .an-live-table td { vertical-align: top; }
+      .an-live-who { font-weight: 600; color: #111827; }
+      .an-live-sub { font-size: 11px; color: #6b7280; margin-top: 2px; word-break: break-all; }
+      .an-live-tag {
+        display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 6px;
+        border-radius: 999px; margin-left: 4px; vertical-align: 1px;
+      }
+      .an-live-tag.new { background: #e0f2fe; color: #075985; }
+      .an-live-tag.ret { background: #f3f4f6; color: #374151; }
+      .an-live-tag.acct { background: #dcfce7; color: #166534; }
+      .an-live-now { font-weight: 600; color: #0b6b6a; }
+      .an-live-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; max-width: 460px; }
+      .an-live-step {
+        font-size: 11px; padding: 2px 7px; border-radius: 5px; background: #f3f4f6; color: #374151;
+        max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .an-live-step.shop { background: #fef3c7; color: #92400e; }
+      .an-live-step.buy { background: #dcfce7; color: #166534; font-weight: 600; }
+      .an-live-step.current { outline: 1.5px solid #0b6b6a; background: #f0f9f8; color: #0b6b6a; font-weight: 600; }
+      .an-live-arrow { font-size: 10px; color: #9ca3af; }
+      .an-live-idle td { opacity: .55; }
       @keyframes an-pulse {
         0%   { box-shadow: 0 0 0 0 rgba(21,128,61,.5); }
         70%  { box-shadow: 0 0 0 6px rgba(21,128,61,0); }
@@ -124,6 +148,20 @@
         border: 1px solid #e5e7eb;
         border-radius: 10px;
         padding: 16px;
+        position: relative;
+      }
+      .an-tooltip {
+        position: absolute;
+        pointer-events: none;
+        background: #0b0b0b;
+        color: #fff;
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        line-height: 1.5;
+        display: none;
+        z-index: 5;
+        white-space: nowrap;
       }
 
       /* ── Tables ── */
@@ -242,6 +280,28 @@
         font-size: 11px;
         color: #b91c1c;
       }
+
+      /* The funnel row's 3 fixed-width columns (140+110+90 + gaps) add up
+         to ~380px, wider than most phones — with nothing wrapping it in
+         its own scroll container (unlike .an-table-wrap), that dragged
+         the WHOLE page sideways on mobile instead of scrolling locally.
+         Shrinking the columns here means the row fits without needing
+         any scroll at all. */
+      @media (max-width: 480px) {
+        .an-funnel-stage { gap: 8px; }
+        .an-funnel-label {
+          width: 78px;
+          font-size: 11px;
+        }
+        .an-funnel-value {
+          width: 64px;
+          font-size: 11px;
+        }
+        .an-funnel-dropoff {
+          width: 50px;
+          font-size: 10px;
+        }
+      }
     </style>
   </head>
 
@@ -276,6 +336,17 @@
       <div class="an-realtime">
         <span class="an-realtime-dot"></span>
         <span id="an-realtime-count">—</span>
+        <span class="an-live-updated" id="an-live-updated"></span>
+      </div>
+
+      <!-- LIVE VISITORS -->
+      <div class="an-section-title">Live Visitors</div>
+      <p class="an-card-sub" style="margin:-4px 0 10px">Everyone on the site in the last 3 minutes, newest activity first. Refreshes every 10 seconds. Admin/vendor accounts and bots are excluded.</p>
+      <div class="an-table-wrap">
+        <table class="an-table an-live-table">
+          <thead><tr><th>Visitor</th><th>Now viewing</th><th>Journey this visit</th><th>Source</th><th>Location</th><th>Device</th><th class="an-num">On site</th><th class="an-num">Last active</th></tr></thead>
+          <tbody id="an-live-visitors"><tr><td colspan="8" class="an-loading">Loading…</td></tr></tbody>
+        </table>
       </div>
 
       <!-- PERIOD FILTER -->
@@ -297,7 +368,12 @@
       <!-- TIME SERIES -->
       <div class="an-section-title">Visits Over Time</div>
       <div class="an-chart-wrap">
-        <svg id="an-timeseries-svg" width="100%" height="220" viewBox="0 0 1000 220" preserveAspectRatio="none" style="overflow:visible"></svg>
+        <svg id="an-visits-svg" width="100%" height="200" viewBox="0 0 1000 200" preserveAspectRatio="none" style="overflow:visible"></svg>
+      </div>
+
+      <div class="an-section-title">Page Views Over Time</div>
+      <div class="an-chart-wrap">
+        <svg id="an-pageviews-svg" width="100%" height="200" viewBox="0 0 1000 200" preserveAspectRatio="none" style="overflow:visible"></svg>
       </div>
 
       <!-- TOP PAGES -->
@@ -452,6 +528,7 @@
         <select id="an-sessions-stage" style="padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;background:#fff">
           <option value="add_to_cart">Reached: Add to Cart</option>
           <option value="checkout_start">Reached: Checkout Started</option>
+          <option value="purchase">Reached: Purchase</option>
           <option value="product_view">Reached: Product View</option>
           <option value="pageview">Reached: Any Page View</option>
         </select>
@@ -468,9 +545,9 @@
 
     <script src="/assets/js/config-global.js"></script>
     <script src="/assets/js/icons.js"></script>
-    <script src="/assets/js/client-info.js?v=20260803"></script>
+    <script src="/assets/js/client-info.js?v=20261210c"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-analytics.js?v=20260906b"></script>
+    <script type="module" src="/assets/js/admin-analytics.js?v=20261213a"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
   </body>
 </html>

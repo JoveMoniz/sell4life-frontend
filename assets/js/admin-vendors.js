@@ -44,6 +44,12 @@ async function loadVendors(page = 1, q = '', status = 'all') {
 
     renderVendorsTable(data.vendors || []);
     renderPagination(data.pagination);
+
+    const countEl = document.getElementById('filterCount');
+    if (countEl) {
+      const n = data.pagination?.total ?? 0;
+      countEl.textContent = `${n} vendor${n === 1 ? '' : 's'}`;
+    }
   } catch (err) {
     if (err.name === 'AbortError') return;
     console.error(err);
@@ -72,7 +78,7 @@ function renderVendorsTable(vendors) {
 
     const created = v.createdAt ? new Date(v.createdAt).toLocaleDateString('en-GB') : '—';
     const commissionRate = v.commissionRate || 0.08;
-    const commission = Number(v.commission || 0).toFixed(2);
+    const commission = Number(v.commission || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const shortVId =
       '...' +
       String(v._id || '')
@@ -86,10 +92,10 @@ function renderVendorsTable(vendors) {
       <td>${escHtml(v.userId?.email || 'No email')}</td>
       <td><span class="status status-${v.status}">${v.status}</span></td>
       <td>${v.orders || 0}</td>
-      <td>£${(v.grossRevenue || 0).toFixed(2)}</td>
-      <td>£${(v.refunds || 0).toFixed(2)}</td>
+      <td>£${(v.grossRevenue || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td>£${(v.refunds || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td style="color:#1d4ed8;font-weight:600">£${commission}</td>
-      <td>£${Number(v.netAfterCommission || 0).toFixed(2)}</td>
+      <td>£${Number(v.netAfterCommission || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td>${created}</td>
       <td>
         ${renderVendorActions(v)}
@@ -169,11 +175,11 @@ function buildVendorPanel(v) {
         <div>
           <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:6px">Financials</div>
           <div><strong>Orders:</strong> ${v.orders || 0}</div>
-          <div><strong>Gross:</strong> £${(v.grossRevenue || 0).toFixed(2)}</div>
-          <div><strong>Refunds:</strong> £${(v.refunds || 0).toFixed(2)}</div>
-          <div><strong>Commission:</strong> <span style="color:#1d4ed8;font-weight:600">£${Number(v.commission || 0).toFixed(2)}</span></div>
+          <div><strong>Gross:</strong> £${(v.grossRevenue || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div><strong>Refunds:</strong> £${(v.refunds || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div><strong>Commission:</strong> <span style="color:#1d4ed8;font-weight:600">£${Number(v.commission || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
           <div><strong>Current rate:</strong> <span style="color:#6b7280;font-weight:600">${Math.round((v.commissionRate || 0.08) * 100)}%</span> <span style="font-size:0.72rem;color:#9ca3af">applies to new orders</span></div>
-          <div><strong>Net to Vendor:</strong> £${Number(v.netAfterCommission || 0).toFixed(2)}</div>
+          <div><strong>Net to Vendor:</strong> £${Number(v.netAfterCommission || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           <div><strong>VAT:</strong> ${v.vatRegistered ? `Registered${v.vatNumber ? ` · <code style="font-size:0.78rem">${v.vatNumber}</code>` : ''}` : 'Not registered'}</div>
         </div>
 
@@ -201,6 +207,10 @@ function buildVendorPanel(v) {
         <a href="/account/admin/vendor-products.html?id=${v._id}" target="_blank"
           style="padding:4px 10px;border:1px solid #d1d5db;border-radius:4px;background:#fff;font-size:0.8rem;color:#374151;text-decoration:none">
           View Products ↗
+        </a>
+        <a href="/account/admin/vendor-performance.html?id=${v._id}" target="_blank"
+          style="padding:4px 10px;border:1px solid #d1d5db;border-radius:4px;background:#fff;font-size:0.8rem;color:#374151;text-decoration:none">
+          View Performance ↗
         </a>
         <a href="/account/admin/financials.html" target="_blank"
           style="padding:4px 10px;border:1px solid #d1d5db;border-radius:4px;background:#fff;font-size:0.8rem;color:#374151;text-decoration:none">
@@ -502,11 +512,11 @@ async function loadPayoutRequests() {
           ? `<div style="margin-top:3px"><span style="background:#eff6ff;color:#1d4ed8;padding:1px 7px;border-radius:10px;font-size:0.7rem;font-weight:600">${escHtml(vendor.country)}</span></div>`
           : '';
         const estimate = p.payoutEstimate
-          ? ` <span style="color:#6b7280;font-weight:500;font-size:0.85em">(≈ ${escHtml(p.payoutEstimate.symbol || '$')}${Number(p.payoutEstimate.amount || 0).toFixed(2)})</span>`
+          ? ` <span style="color:#6b7280;font-weight:500;font-size:0.85em">(≈ ${escHtml(p.payoutEstimate.symbol || '$')}${Number(p.payoutEstimate.amount || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>`
           : '';
         return `<tr data-payout-id="${p._id}">
   <td><strong>${escHtml(storeName)}</strong><br><small style="color:#6b7280">${escHtml(email)}</small>${transferBadge}${countryBadge}</td>
-  <td><strong>£${Number(p.amount).toFixed(2)}</strong>${estimate}</td>
+  <td><strong>£${Number(p.amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>${estimate}</td>
   <td>${date}</td>
   <td>
     <div class="payout-actions">
@@ -525,6 +535,10 @@ async function loadPayoutRequests() {
 
 document.getElementById('payout-panel-toggle').addEventListener('click', () => {
   document.getElementById('payout-panel-body')?.classList.toggle('is-open');
+});
+
+document.getElementById('settings-panel-toggle').addEventListener('click', () => {
+  document.getElementById('settings-panel-body')?.classList.toggle('is-open');
 });
 
 document.getElementById('btn-run-payout-worker').addEventListener('click', async () => {

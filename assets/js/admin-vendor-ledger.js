@@ -16,7 +16,7 @@ function authFetch(url, opts = {}) {
 }
 
 function fmt(n) {
-  return '£' + Number(n || 0).toFixed(2);
+  return '£' + Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 // Display-only estimate of a GBP figure in the vendor's real payout
@@ -25,7 +25,7 @@ function fmt(n) {
 function fmtEstimate(est) {
   if (!est || !est.currency || est.currency === 'GBP') return '';
   const symbol = est.symbol || '$';
-  return ` <span style="color:#6b7280;font-weight:500;font-size:0.85em">(≈ ${symbol}${Number(est.amount || 0).toFixed(2)})</span>`;
+  return ` <span style="color:#6b7280;font-weight:500;font-size:0.85em">(≈ ${symbol}${Number(est.amount || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>`;
 }
 
 /* ======================================================

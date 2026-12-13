@@ -57,6 +57,13 @@ function canRequestCancel(item) {
   return ['Pending', 'Processing'].includes(item.status);
 }
 
+// Only the buyer who actually has the item in hand genuinely knows it
+// arrived — the vendor's own "Mark Delivered" click is just their belief,
+// and CJ's courier tracking sync can lag real-world delivery by days.
+function canConfirmReceipt(item) {
+  return item.status === 'Shipped';
+}
+
 function formatHistoryStatus(status) {
   const check = window.s4lIcon ? window.s4lIcon('check') : '';
   const close = window.s4lIcon ? window.s4lIcon('close') : '';
@@ -111,6 +118,12 @@ function buildItemHTML(item) {
       Cancel this item
     </button>` : '';
 
+  const confirmReceiptBtn = canConfirmReceipt(item) ? `
+    <button class="btn-confirm-receipt" data-item-id="${item._id}"
+      style="font-size:0.8rem;padding:4px 10px;cursor:pointer;background:#f0fdf4;border:1px solid #86efac;border-radius:4px;color:#166534">
+      I've received this item
+    </button>` : '';
+
   const returnForm = canRequestReturn(item) ? `
     <button class="btn-show-return-form" data-item-id="${item._id}"
       style="font-size:0.8rem;padding:4px 10px;cursor:pointer">
@@ -156,12 +169,13 @@ function buildItemHTML(item) {
     </button>
     <div class="item-review-form" id="review-form-${item._id}" style="display:none;margin-top:10px"></div>` : '';
 
-  const hasAnyAction = !!(item.productId || canRequestCancel(item) || canRequestReturn(item));
+  const hasAnyAction = !!(item.productId || canRequestCancel(item) || canRequestReturn(item) || canConfirmReceipt(item));
   const itemActions = hasAnyAction ? `
     <div class="order-actions-wrapper" style="margin-top:14px">
       <button class="order-actions-toggle" data-item-id="${item._id}" style="font-size:0.8rem;padding:4px 12px">Actions <span class="oat-caret">▾</span></button>
       <div class="order-actions-menu" id="item-actions-menu-${item._id}">
         ${contactSellerBtn}
+        ${confirmReceiptBtn}
         ${reviewBtn}
         ${cancelBtn}
         ${returnForm}
@@ -446,6 +460,31 @@ function ensureReturnHandler() {
       } finally {
         cancelItemBtn.disabled = false;
         cancelItemBtn.textContent = 'Cancel this item';
+      }
+      return;
+    }
+
+    // Confirm receipt
+    const confirmReceiptBtn = e.target.closest('.btn-confirm-receipt');
+    if (confirmReceiptBtn) {
+      if (!await showConfirm('Confirm you have received this item? This lets you request a return if needed.')) return;
+      const itemId  = confirmReceiptBtn.dataset.itemId;
+      const orderId = new URLSearchParams(window.location.search).get('id');
+      confirmReceiptBtn.disabled = true;
+      confirmReceiptBtn.textContent = 'Confirming…';
+      try {
+        const res = await authFetch(`${API}/orders/${orderId}/items/${itemId}/confirm-received`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+        });
+        const data = await res.json();
+        if (!res.ok) { await showAlert(data.error || 'Could not confirm receipt'); return; }
+        location.reload();
+      } catch (err) {
+        await showAlert('Something went wrong. Please try again.');
+      } finally {
+        confirmReceiptBtn.disabled = false;
+        confirmReceiptBtn.textContent = "I've received this item";
       }
       return;
     }

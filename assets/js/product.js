@@ -78,7 +78,7 @@ console.log('product.js loaded');
   // one hasn't resolved yet, so every price render below already knows the
   // right currency/rate instead of flashing £ first.
   if (window.S4L_CURRENCY_READY) await window.S4L_CURRENCY_READY;
-  const fmtPrice = window.s4lFormatPrice || ((n) => `£${Number(n || 0).toFixed(2)}`);
+  const fmtPrice = window.s4lFormatPrice || ((n) => `£${Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
   const pid = product._id || product.id;
 
@@ -125,6 +125,7 @@ console.log('product.js loaded');
   _setMeta('meta[name="description"]', _desc);
   _setMeta('meta[property="og:title"]', `${product.name} | Sell4Life`);
   _setMeta('meta[property="og:description"]', _desc);
+  if (productImage) _setMeta('meta[property="og:image"]', productImage);
 
   // ── JSON-LD structured data (SEO) ──────────────────────────
   try {
@@ -224,13 +225,15 @@ console.log('product.js loaded');
   // ── Ships from ────────────────────────────────────────────
   // shippingOriginCountry defaults to 'CN' both for a genuine China
   // warehouse AND for a product that was simply never synced — the field
-  // alone can't tell those apart, so 'CN' isn't shown as if it were a
-  // confirmed fact. A non-CN value only ever gets set by a real sync that
-  // found closer stock, so that case is always worth surfacing.
+  // alone can't tell those apart, so 'CN' is only shown when confirmed by a
+  // real CJ sync (a variant with a cjVid, only ever set by a successful
+  // sync). A non-CN value only ever gets set by a real sync that found
+  // closer stock, so that case is always worth surfacing regardless.
   const shipsFromEl = document.getElementById('pd-ships-from');
   if (shipsFromEl) {
     const code = String(product.shippingOriginCountry || '').toUpperCase();
-    const country = code && code !== 'CN' && Array.isArray(window.S4L_COUNTRIES)
+    const confirmedByCjSync = Array.isArray(product.variants) && product.variants.some((v) => v && v.cjVid);
+    const country = code && (code !== 'CN' || confirmedByCjSync) && Array.isArray(window.S4L_COUNTRIES)
       ? window.S4L_COUNTRIES.find((c) => c.code === code)
       : null;
     if (country) {
@@ -242,6 +245,18 @@ console.log('product.js loaded');
       shipsFromEl.style.display = 'block';
     } else {
       shipsFromEl.style.display = 'none';
+    }
+  }
+
+  // ── General area (vendor-entered, e.g. "East London") ──────
+  const itemLocationEl = document.getElementById('pd-item-location');
+  if (itemLocationEl) {
+    const location = String(product.itemLocation || '').trim();
+    if (location) {
+      itemLocationEl.textContent = `Located in ${location}`;
+      itemLocationEl.style.display = 'block';
+    } else {
+      itemLocationEl.style.display = 'none';
     }
   }
 
@@ -269,7 +284,14 @@ console.log('product.js loaded');
   const compareRaw = product.comparePrice ?? product.compare_price ?? null;
   const compareEl = document.getElementById('pd-compare-price');
   if (compareEl && compareRaw && Number(compareRaw) > Number(product.price)) {
-    compareEl.textContent = fmtPrice(compareRaw);
+    const isCasualCompare = _vendorType === 'casual';
+    // Casual sellers are listing a real secondhand item, not running a
+    // discount — the strikethrough itself is what tells a buyer "old/RRP
+    // price" for a professional RRP, so with it removed for casual, the
+    // number needs its own label or it just reads as a second, meaningless
+    // price next to the real one.
+    compareEl.textContent = isCasualCompare ? `Bought new for ${fmtPrice(compareRaw)}` : fmtPrice(compareRaw);
+    compareEl.classList.toggle('pd-compare-plain', isCasualCompare);
   }
 
   // ── "Or best offer" ─────────────────────────────────────────

@@ -1047,7 +1047,7 @@ function attachChangeDisconnectHandlers(providerName) {
   if (disconnectBtn && !disconnectBtn.__bound) {
     disconnectBtn.__bound = true;
     disconnectBtn.addEventListener('click', async () => {
-      if (!confirm(`Disconnect ${providerName}? Automatic shipping lookup will stop until you reconnect.`)) return;
+      if (!(await window.s4lConfirm(`Disconnect ${providerName}? Automatic shipping lookup will stop until you reconnect.`))) return;
       disconnectBtn.disabled = true;
       try {
         const res = await authFetch(`${API}/vendor/supplier/credentials/${encodeURIComponent(providerName)}`, { method: 'DELETE' });

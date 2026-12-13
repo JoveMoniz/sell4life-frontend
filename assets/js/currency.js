@@ -31,6 +31,6 @@
   // Returns a formatted string like "£12.34" / "€14.20" / "$16.99".
   window.s4lFormatPrice = function (gbpAmount) {
     const n = Number(gbpAmount) || 0;
-    return `${info.symbol}${(n * info.rate).toFixed(2)}`;
+    return `${info.symbol}${(n * info.rate).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 })();

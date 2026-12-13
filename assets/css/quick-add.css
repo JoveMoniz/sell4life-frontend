@@ -147,7 +147,8 @@
   color: #0b6b6a;
 }
 
-.qa-v.qa-v-sel {
+.qa-v.qa-v-sel,
+.qa-v.qa-v-sel:hover {
   border-color: #0b6b6a;
   background: #0b6b6a;
   color: #fff;

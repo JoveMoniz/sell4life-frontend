@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -6,8 +6,8 @@
     <title>Checkout | Sell4Life</title>
 
     <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
-    <link rel="stylesheet" href="/assets/css/layout.css?v=20260831a" />
-    <link rel="stylesheet" href="/assets/css/checkout.css?v=20260912a" />
+    <link rel="stylesheet" href="/assets/css/layout.css?v=20261118a" />
+    <link rel="stylesheet" href="/assets/css/checkout.css?v=20261210c" />
 
     <!-- 🔐 Stripe -->
     <script src="https://js.stripe.com/v3/"></script>
@@ -109,6 +109,8 @@
             <!-- Stripe mounts securely here -->
             <div id="payment-element"></div>
 
+            <p class="checkout-policy-note">🔒 Payments are processed securely by Stripe. Sell4Life never sees or stores your card details.</p>
+
             <div id="payment-message" class="hidden"></div>
           </div>
         </div>
@@ -137,7 +139,7 @@
 
             <p class="checkout-policy-note">
               By placing your order, you agree to our
-              <a href="/returns-refunds.html" target="_blank" rel="noopener">Returns &amp; Refunds Policy</a>.
+              <a href="/returns/" target="_blank" rel="noopener">Returns &amp; Refunds Policy</a>.
               For change-of-mind returns, the buyer may be responsible for return postage unless the seller offers free returns — see each product page for details.
             </p>
 
@@ -173,7 +175,7 @@
 
     <!-- Checkout logic -->
     <script>
-      window.__pageScripts = ['/assets/js/countries.js', '/assets/js/us-states.js', '/assets/js/checkout.js?v=20260921a'];
+      window.__pageScripts = ['/assets/js/countries.js', '/assets/js/us-states.js', '/assets/js/checkout.js?v=20261209a'];
     </script>
 
     <!-- Prevent back navigation after completed checkout —

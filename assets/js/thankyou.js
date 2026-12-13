@@ -232,6 +232,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ✅ SAFE STATUS UPDATE (THIS WAS MISSING)
     // =====================================================
 
+    // Analytics: fire the one event the whole funnel (product_view →
+    // add_to_cart → checkout_start) was always missing — nothing anywhere
+    // ever marked an order as actually completed, so the session timeline
+    // in admin analytics could never show a real purchase, even when one
+    // happened. Deduped per order id so a refresh of this page doesn't
+    // double-count the same sale.
+    try {
+      if (order.paymentStatus === 'paid' && window.s4lTrack) {
+        const trackedKey = `s4l_purchase_tracked_${order._id}`;
+        if (!sessionStorage.getItem(trackedKey)) {
+          window.s4lTrack('purchase', {
+            orderId: order._id,
+            total: Number(order.total || 0),
+            itemCount: (order.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0),
+          });
+          sessionStorage.setItem(trackedKey, '1');
+        }
+      }
+    } catch { /* tracking must never block the buyer seeing their order */ }
+
     if (statusMsg) {
       if (order.paymentStatus === 'paid') {
         statusMsg.textContent = 'Payment successful. Thank you!';

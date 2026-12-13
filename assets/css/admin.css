@@ -293,6 +293,29 @@ button {
   flex-wrap: wrap;
 }
 
+.filter-group {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+  margin-bottom: 10px;
+}
+
+.filter-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9ca3af;
+  margin-bottom: 6px;
+}
+
+.filter-count {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
 .filter-btn {
   padding: 8px 16px;
   border-radius: 8px;
@@ -343,6 +366,52 @@ button {
   background: #fef2f2;
   color: #991b1b;
   border-color: #fecaca;
+}
+
+.filter-btn.active[data-status='Pending'] {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.filter-btn.active[data-status='Refunded'] {
+  background: #cffafe;
+  color: #0e7490;
+  border-color: #a5f3fc;
+}
+
+/* "Danger" buttons (Cancel Requested / Return Requested) are flagged as
+   needing attention even before they're clicked, not just once active. */
+.filter-btn.danger {
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.filter-btn.danger:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.filter-btn.active[data-status='Cancel Requested'] {
+  background: #ffedd5;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.filter-btn.active[data-status='Return Requested'] {
+  background: #ffe4e6;
+  color: #9f1239;
+  border-color: #fecdd3;
+}
+
+/* Period tabs (Today/Week/Month/…) use the same teal active color as
+   every other period-filter page (Expenses, Payouts, Financials, Vendor
+   Ledger) — kept consistent so "which one is active" always reads the
+   same way across admin pages. */
+.filter-btn.active[data-period] {
+  background: #0b6b6a;
+  color: #ffffff;
+  border-color: #0b6b6a;
 }
 
 /* ===============================

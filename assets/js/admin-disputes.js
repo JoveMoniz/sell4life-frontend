@@ -80,7 +80,7 @@ function renderCard(d) {
   return `<div class="dp-card" data-dispute-id="${esc(d.stripeDisputeId)}">
     <div class="dp-card-header">
       <span class="dp-order-ref">Order ${esc(d.orderRef)}</span>
-      <span class="dp-amount">–£${Number(d.amount).toFixed(2)}</span>
+      <span class="dp-amount">–£${Number(d.amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
       <span class="dp-status ${esc(d.status)}">${esc(statusLabel)}</span>
       ${dueStr ? `<span class="dp-due">${esc(dueStr)}</span>` : ''}
       <span class="dp-meta">${esc(d.buyerEmail)} · ${esc(createdStr)}</span>

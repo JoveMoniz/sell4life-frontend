@@ -5,6 +5,18 @@
 const IMAGE_BASE = '/assets/images/products/';
 const TIER_RANK_VP = { casual: 1, refurbished: 2, professional: 3, enterprise: 4 };
 const _isPro = (TIER_RANK_VP[localStorage.getItem('s4l_vendorType')] || 1) >= 3;
+// A casual seller is listing a real secondhand item, not running a
+// professional RRP discount — strikethrough reads as a false "sale price"
+// there, so this list view shows it the same plain "Bought new for X" way
+// the buyer-facing product page already does for casual (see product.js).
+const _isCasualVP = localStorage.getItem('s4l_vendorType') === 'casual';
+function compareCellHTML(p) {
+  if (!p.comparePrice) return '';
+  const amount = `£${Number(p.comparePrice).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return _isCasualVP
+    ? `<span class="vp-compare-plain">Bought new for ${amount}</span>`
+    : `<span class="vp-compare">${amount}</span>`;
+}
 
 // Foreign-currency equivalent(s) shown alongside every £ figure — but ONLY
 // for a product actually scoped to that market (shippingOriginCountry/
@@ -112,13 +124,13 @@ function fmtSigned(n, p) {
   const homeCurrency = _vendorDisplayCurrency?.currency || 'GBP';
   const homeSymbol    = _vendorDisplayCurrency?.symbol   || '£';
   const homeRate       = _vendorDisplayCurrency?.rate      || 1;
-  const homeText = `${sign}${homeSymbol}${(abs * homeRate).toFixed(2)}`;
+  const homeText = `${sign}${homeSymbol}${(abs * homeRate).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const exclusiveCountry = exclusiveMarketCountry(p);
   if (exclusiveCountry) {
     const cur = currencyForCountryCode(exclusiveCountry);
     if (cur && cur.currency !== homeCurrency) {
-      return `${sign}${cur.symbol}${(abs * cur.rate).toFixed(2)}`;
+      return `${sign}${cur.symbol}${(abs * cur.rate).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
     return homeText;
   }
@@ -129,7 +141,7 @@ function fmtSigned(n, p) {
   if (homeCurrency !== 'EUR' && isEuProduct(p) && _eurRate) abroad.push({ symbol: '€', rate: _eurRate });
   if (!abroad.length) return homeText;
 
-  const abroadText = abroad.map((c) => `${sign}${c.symbol}${(abs * c.rate).toFixed(2)}`).join(' / ');
+  const abroadText = abroad.map((c) => `${sign}${c.symbol}${(abs * c.rate).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`).join(' / ');
   return `${homeText} <span class="vp-usd-equiv">(${abroadText})</span>`;
 }
 
@@ -325,7 +337,7 @@ function renderCard(p) {
 
         <div class="vp-price-row">
           ${priceCell(p, id)}
-          ${p.comparePrice ? `<span class="vp-compare">£${Number(p.comparePrice).toFixed(2)}</span>` : ''}
+          ${compareCellHTML(p)}
         </div>
 
         <div class="stock ${cls}">${label}</div>
@@ -376,7 +388,7 @@ function renderListRow(p) {
 
       <div class="vp-list-price">
         ${priceCell(p, id)}
-        ${p.comparePrice ? `<span class="vp-compare">£${Number(p.comparePrice).toFixed(2)}</span>` : ''}
+        ${compareCellHTML(p)}
       </div>
 
       <div class="stock ${cls}">${label}</div>
@@ -422,7 +434,7 @@ function renderTrashCard(p) {
         <h3 class="vp-name">${p.name || 'Unnamed product'}</h3>
         ${p.category ? `<div class="product-cat">${fmt(p.category)}${p.subcategory ? ' / ' + fmt(p.subcategory) : ''}</div>` : ''}
         <div class="vp-price-row">
-          <span class="price">£${Number(p.price || 0).toFixed(2)}</span>
+          <span class="price">£${Number(p.price || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
       </div>
 
@@ -453,7 +465,7 @@ function renderTrashListRow(p) {
       <span class="vp-badge vp-badge-trash">Trash</span>
 
       <div class="vp-list-price">
-        <span class="price">£${Number(p.price || 0).toFixed(2)}</span>
+        <span class="price">£${Number(p.price || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
       </div>
 
       <div class="stock"></div>
@@ -557,6 +569,12 @@ function renderProducts() {
       items.sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0));
       break;
     // newest: keep API order
+  }
+
+  const countEl = document.getElementById('filterCount');
+  if (countEl) {
+    const n = items.length;
+    countEl.textContent = `${n} product${n === 1 ? '' : 's'}`;
   }
 
   if (!items.length) {

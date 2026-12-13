@@ -17,12 +17,23 @@ window.s4lProductCardHTML = function (p, opts = {}) {
   // cards in a loop — this reads whatever currency.js has already
   // resolved by then, falling back to plain GBP if currency.js never
   // loaded on a given page.
-  const fmtPrice = window.s4lFormatPrice || ((n) => `£${Number(n || 0).toFixed(2)}`);
+  const fmtPrice = window.s4lFormatPrice || ((n) => `£${Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   const price = fmtPrice(p.price || 0);
 
   const compareRaw = p.comparePrice ?? p.compare_price ?? null;
+  // Casual sellers list real secondhand items — "Bought new for X" is a
+  // plain fact, not a struck-through sale price like the professional/
+  // enterprise RRP, so it skips the sp-compare--plain here same as the
+  // product detail page's pd-compare-plain.
+  const cardVendorType = p.vendor && typeof p.vendor === 'object' ? p.vendor.type : null;
+  const isCasualCard = cardVendorType === 'casual';
+  const compareClass = isCasualCard ? 'sp-compare sp-compare--plain' : 'sp-compare';
+  // Short form for card space — same reasoning as the product page's
+  // "Bought new for X": without the strikethrough, the number needs its
+  // own label or it reads as a second, meaningless price.
+  const compareText = isCasualCard ? `New: ${fmtPrice(compareRaw)}` : fmtPrice(compareRaw);
   const compareEl = compareRaw && Number(compareRaw) > Number(p.price)
-    ? `<span class="sp-compare">${fmtPrice(compareRaw)}</span>` : '';
+    ? `<span class="${compareClass}">${compareText}</span>` : '';
 
   let img = '/assets/images/products/sell4life-placeholder.png';
   if (Array.isArray(p.images) && p.images[0]) {

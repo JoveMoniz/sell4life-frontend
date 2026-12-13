@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (miniCartTotal) {
-      miniCartTotal.textContent = `£${total.toFixed(2)}`;
+      miniCartTotal.textContent = `£${total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
 
     console.log('🛒 Mini-cart rendered:', cart);
@@ -117,7 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="cart-item">
           <span>${item.name}</span>
           <span>x${item.quantity}</span>
-          <span>£${lineTotal.toFixed(2)}</span>
+          <span>£${lineTotal.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           <button class="cart-remove" data-index="${index}"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
       `;
@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
       cartList.appendChild(li);
     });
 
-    totalSpan.textContent = total.toFixed(2);
+    totalSpan.textContent = total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     console.log('🧮 Cart page rendered:', cart);
   }
 

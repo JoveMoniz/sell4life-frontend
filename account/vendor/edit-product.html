@@ -7,8 +7,8 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <title>Edit Product | Sell4Life</title>
-    <link rel="stylesheet" href="/assets/css/layout.css?v=20260831a" />
-    <link rel="stylesheet" href="/assets/css/vendor.css?v=20260831c" />
+    <link rel="stylesheet" href="/assets/css/layout.css?v=20261118a" />
+    <link rel="stylesheet" href="/assets/css/vendor.css?v=20261213a" />
     <style id="s4l-fouc">html{visibility:hidden}</style>
   </head>
   <body class="s4l-loading">
@@ -62,8 +62,8 @@
                   <input type="number" id="product-price" step="0.01" min="0" placeholder="0.00" required />
                 </div>
                 <div class="form-group">
-                  <label>Compare Price / RRP (£)
-                    <span class="ap-hint">Shown crossed-out to highlight a saving</span>
+                  <label><span id="cp-label-text">Compare Price / RRP</span> (£)
+                    <span class="ap-hint" id="cp-label-hint">Shown crossed-out to highlight a saving</span>
                   </label>
                   <input type="number" id="product-compare-price" step="0.01" min="0" placeholder="0.00" />
                 </div>
@@ -559,6 +559,29 @@
               </div>
             </div>
 
+            <!-- SHIPS FROM (editable) — casual/refurbished only; professional/
+                 enterprise use the read-only CJ-detected field below instead -->
+            <div class="ap-section" id="ships-from-section" style="display:none">
+              <div class="ap-section-head">Ships From</div>
+              <div class="form-group">
+                <label>Ships From
+                  <span class="ap-hint">Where this item is actually being posted from</span>
+                </label>
+                <select id="product-ships-from-editable"></select>
+              </div>
+            </div>
+
+            <!-- GENERAL AREA (shown to buyers, all tiers) -->
+            <div class="ap-section">
+              <div class="ap-section-head">General Area</div>
+              <div class="form-group">
+                <label>General Area
+                  <span class="ap-hint">Shown to buyers — an area and/or postcode district only, e.g. "East London, E16" or "Manchester, M1", never a full postcode or address</span>
+                </label>
+                <input type="text" id="product-item-location" placeholder="e.g. East London, E16" maxlength="60" />
+              </div>
+            </div>
+
             <!-- SUPPLIER (private  never shown to buyers) -->
             <div class="ap-section" data-tier-section="supplier">
               <div class="ap-section-head">Supplier
@@ -808,7 +831,7 @@
     <script src="/assets/js/config-global.js"></script>
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
-    <script src="/assets/js/vendor-currency-display.js?v=20260930a"></script>
+    <script src="/assets/js/vendor-currency-display.js?v=20261208a"></script>
     <script src="/assets/js/vendor-guard.js"></script>
     <!-- Single-product CJ sync modal (confirm + progress) -->
     <div id="cj-sync-overlay" class="cj-bulk-overlay">
@@ -826,9 +849,9 @@
     </div>
 
     <script src="/assets/js/tier-config.js"></script>
-    <script src="/assets/js/markup-calc.js?v=20260902a"></script>
+    <script src="/assets/js/markup-calc.js?v=20261210c"></script>
     <script>
-      const _SECTION_TIER_E = { inventory:'refurbished', refurb:'refurbished', variants:'professional', addons:'professional', seo:'professional', video3:'refurbished', video4:'professional', video5:'professional', 'images-extra':'casual', supplier:'professional' };
+      const _SECTION_TIER_E = { inventory:'refurbished', refurb:'refurbished', variants:'refurbished', addons:'professional', seo:'professional', video3:'refurbished', video4:'professional', video5:'professional', 'images-extra':'casual', supplier:'professional' };
       function applyEditTier(type) {
         const rank = TIER_RANK[type] || 1;
         document.querySelectorAll('[data-tier-section]').forEach(function(el) {
@@ -859,14 +882,19 @@
         const shipCheckboxWrap = document.getElementById('ship-checkbox-wrap');
         if (shipGrid) shipGrid.style.display = isBulkTier ? 'none' : '';
         if (shipCheckboxWrap) shipCheckboxWrap.style.display = isBulkTier ? 'flex' : 'none';
+        // Ships From (editable): casual/refurbished ship their own stock with
+        // no CJ sync to auto-detect a warehouse, so they get a manual country
+        // picker instead of professional/enterprise's read-only CJ-detected one.
+        const shipsFromSection = document.getElementById('ships-from-section');
+        if (shipsFromSection) shipsFromSection.style.display = isBulkTier ? 'none' : '';
       }
       document.addEventListener('vendorLoaded', function(e) { applyEditTier(e.detail?.type || 'casual'); });
       const _ct = localStorage.getItem('s4l_vendorType');
       if (_ct) applyEditTier(_ct);
     </script>
-    <script src="/assets/js/layout.js?v=20260814b"></script>
+    <script src="/assets/js/layout.js?v=20261210c"></script>
     <script>
-      window.__pageScripts = ['/assets/js/countries.js', '/assets/js/vendor-edit-product.js?v=20260930a'];
+      window.__pageScripts = ['/assets/js/countries.js', '/assets/js/vendor-edit-product.js?v=20261210c'];
     </script>
   </body>
 </html>

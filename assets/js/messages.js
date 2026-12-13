@@ -67,10 +67,10 @@
           <button type="button" class="msg-offer-btn counter" data-action="counter-send">Send</button>
         </div>`;
     } else if (m.offerStatus === 'accepted') {
-      actions = `<button type="button" class="msg-offer-btn buy-now" data-action="buy-now">Buy Now — £${m.offerAmount.toFixed(2)}</button>`;
+      actions = `<button type="button" class="msg-offer-btn buy-now" data-action="buy-now">Buy Now — £${m.offerAmount.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</button>`;
     }
     return `<div class="msg-offer-card ${mine ? 'mine' : 'theirs'}" data-offer-msg-id="${m._id}">
-      <div class="msg-offer-amount">£${m.offerAmount.toFixed(2)}</div>
+      <div class="msg-offer-amount">£${m.offerAmount.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
       <div class="msg-offer-status status-${m.offerStatus}">${label}</div>
       ${actions}
       <div class="msg-bubble-time">${fmt(m.createdAt)}</div>
@@ -113,9 +113,17 @@
     if (el) el.scrollTop = el.scrollHeight;
   }
 
+  // Content stays put while the row collapses shut, so the thread visibly
+  // slides/clips away over the transition instead of vanishing instantly
+  // and leaving an empty box to shrink on its own.
+  function collapseSlot(slot) {
+    if (!slot) return;
+    slot.classList.remove('open');
+    setTimeout(() => { if (!slot.classList.contains('open')) slot.innerHTML = ''; }, 460);
+  }
+
   function closeSlot(convoId) {
-    const slot = document.getElementById(`slot-${convoId}`);
-    if (slot) slot.innerHTML = '';
+    collapseSlot(document.getElementById(`slot-${convoId}`));
     root.querySelectorAll('.msg-list-item').forEach(li => li.classList.remove('active'));
     if (activeConvoId === convoId) {
       activeConvoId = null;
@@ -125,7 +133,7 @@
 
   async function openSlot(convoId) {
     // Collapse any other open thread first
-    root.querySelectorAll('.msg-thread-slot').forEach(s => { if (s.id !== `slot-${convoId}`) s.innerHTML = ''; });
+    root.querySelectorAll('.msg-thread-slot').forEach(s => { if (s.id !== `slot-${convoId}`) collapseSlot(s); });
 
     const res = await apiFetch(`/messages/${convoId}`);
     if (!res.ok) return;
@@ -137,7 +145,7 @@
     history.replaceState(null, '', `?id=${convoId}`);
 
     const slot = document.getElementById(`slot-${convoId}`);
-    if (slot) slot.innerHTML = renderThread(conversation, myId);
+    if (slot) { slot.innerHTML = renderThread(conversation, myId); slot.classList.add('open'); }
 
     root.querySelectorAll('.msg-list-item').forEach(li => li.classList.toggle('active', li.dataset.id === convoId));
 

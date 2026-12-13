@@ -65,6 +65,22 @@ function buildScheduleSection(schedule, dc) {
     + '</div>';
 }
 
+function buildReleasedHistorySection(schedule, dc) {
+  if (!schedule || !schedule.length) return '';
+  const rows = schedule.map(r => {
+    const label = new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#fff;border-radius:6px;border:1px solid #bbf7d0;font-size:0.88rem;margin-bottom:4px">'
+      + '<span style="color:#374151;font-weight:500">' + label + '</span>'
+      + '<span style="color:#059669;font-weight:700">+' + fmtVendorMoney(r.amount, dc) + '</span>'
+      + '</div>';
+  }).join('');
+  return '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:16px 20px;margin-bottom:24px">'
+    + '<div style="font-size:0.9rem;font-weight:700;color:#166534;margin-bottom:4px">Released Reserves</div>'
+    + '<p style="font-size:0.78rem;color:#15803d;margin:0 0 12px">Already released into your available balance:</p>'
+    + rows
+    + '</div>';
+}
+
 function render(data, wrap) {
   const b = data;
   const dc = data.displayCurrency;
@@ -135,19 +151,27 @@ function render(data, wrap) {
         const amountDisplay = p.status === 'paid' && p.payoutCurrency && p.payoutCurrency !== 'GBP'
           ? fmtVendorMoney(p.amount, { currency: p.payoutCurrency, rate: p.payoutAmount / p.amount })
           : fmtVendorMoney(p.amount, dc);
+        // Context, not a literal earmark — balance is pooled, so this is how
+        // much reserve released between this payout and the previous one,
+        // not "these specific funds".
+        const reserveNote = p.reserveReleasedSinceLastPayout > 0
+          ? `<div style="font-size:11px;color:#b45309;margin-top:2px">incl. ${fmtVendorMoney(p.reserveReleasedSinceLastPayout, dc)} from reserve</div>`
+          : '';
         return `<tr>
           <td>${date}</td>
-          <td><strong>${amountDisplay}</strong></td>
+          <td><strong>${amountDisplay}</strong>${reserveNote}</td>
           <td><span class="payout-status ${p.status}">${p.status}</span></td>
           <td>${paidDate}</td>
           <td style="font-size:11px;color:#6b7280">${p.reference || '—'}</td>
         </tr>`;
       }).join('')
-    : `<tr><td colspan="5" class="payout-empty">No payout history yet.</td></tr>`;
+    : `<tr><td colspan="5" class="payout-empty">${period === 'all' ? 'No payout history yet.' : `No payouts ${subLabel}.`}</td></tr>`;
 
   // Net sales + commission are period-sensitive; reserve is always an all-time total
   const netSalesVal   = ps ? ps.netAfterFees   : b.netAfterFeesAllTime;
   const commissionVal = ps ? ps.commissionPaid : b.commissionAllTime;
+  const reserveReleasedVal = ps ? ps.reserveReleased : b.lifetimeReserveReleased;
+  const paidOutVal         = ps ? ps.paidOut         : b.totalPaidOut;
 
   const fs = b.foundingSeller;
   const foundingRatePct = fs ? Math.round(fs.rate * 100) : 0;
@@ -199,6 +223,16 @@ function render(data, wrap) {
         <div class="payout-card-value" style="color:#f59e0b">${fmtVendorMoney(b.reservedBalance, dc)}</div>
         <div class="payout-card-sub">current total · releases at 90 days</div>
       </div>
+      <div class="payout-card">
+        <div class="payout-card-label">Reserve Released</div>
+        <div class="payout-card-value" style="color:#059669">${fmtVendorMoney(reserveReleasedVal, dc)}</div>
+        <div class="payout-card-sub">${subLabel}</div>
+      </div>
+      <div class="payout-card">
+        <div class="payout-card-label">Paid Out</div>
+        <div class="payout-card-value">${fmtVendorMoney(paidOutVal, dc)}</div>
+        <div class="payout-card-sub">${subLabel}</div>
+      </div>
       ${b.vendorType === 'casual' ? `
       <div class="payout-card">
         <div class="payout-card-label">Reserve Rate</div>
@@ -211,7 +245,10 @@ function render(data, wrap) {
 
     ${buildScheduleSection(b.reserveSchedule, dc)}
 
+    ${buildReleasedHistorySection(b.releasedReserveSchedule, dc)}
+
     <div class="payout-history-title">Payout History</div>
+    <div class="filter-count">${data.payoutsTotal ?? payouts.length} payout${(data.payoutsTotal ?? payouts.length) === 1 ? '' : 's'}</div>
     <table class="payout-table">
       <thead>
         <tr>
@@ -257,16 +294,17 @@ function render(data, wrap) {
   }
 }
 
-// Wire up period filter buttons (module is deferred — DOM already ready)
-const _filter = document.getElementById('payout-period-filter');
-if (_filter) {
-  _filter.addEventListener('click', e => {
-    const btn = e.target.closest('.period-btn');
-    if (!btn) return;
-    _filter.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    load(btn.dataset.period);
+// Wire up period filter buttons (the bar is sticky — see .txn-filter-sticky
+// in vendor.css — so it stays visible without needing a second copy further
+// down the page).
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.period-btn');
+  if (!btn) return;
+  const period = btn.dataset.period;
+  document.querySelectorAll('.period-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.period === period);
   });
-}
+  load(period);
+});
 
 load();

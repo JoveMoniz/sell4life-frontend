@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Add Product | Sell4Life</title>
-    <link rel="stylesheet" href="/assets/css/layout.css?v=20260831a" />
-    <link rel="stylesheet" href="/assets/css/vendor.css?v=20260831c" />
+    <link rel="stylesheet" href="/assets/css/layout.css?v=20261118a" />
+    <link rel="stylesheet" href="/assets/css/vendor.css?v=20261213a" />
     <style id="s4l-fouc">html{visibility:hidden}</style>
   </head>
   <body class="s4l-loading">
@@ -540,6 +540,29 @@
               </div>
             </div>
 
+            <!-- SHIPS FROM (editable) — refurbished only; professional/
+                 enterprise use the read-only CJ-detected field below instead -->
+            <div class="ap-section" id="ships-from-section" style="display:none">
+              <div class="ap-section-head">Ships From</div>
+              <div class="form-group">
+                <label>Ships From
+                  <span class="ap-hint">Where this item is actually being posted from</span>
+                </label>
+                <select id="product-ships-from-editable"></select>
+              </div>
+            </div>
+
+            <!-- GENERAL AREA (shown to buyers, all tiers) -->
+            <div class="ap-section">
+              <div class="ap-section-head">General Area</div>
+              <div class="form-group">
+                <label>General Area
+                  <span class="ap-hint">Shown to buyers — an area and/or postcode district only, e.g. "East London, E16" or "Manchester, M1", never a full postcode or address</span>
+                </label>
+                <input type="text" id="product-item-location" placeholder="e.g. East London, E16" maxlength="60" />
+              </div>
+            </div>
+
             <!-- SUPPLIER (private  never shown to buyers) -->
             <div class="ap-section">
               <div class="ap-section-head">Supplier
@@ -783,8 +806,8 @@
     <script src="/assets/js/config-global.js"></script>
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
-    <script src="/assets/js/vendor-currency-display.js?v=20260930a"></script>
-    <script src="/assets/js/markup-calc.js?v=20260902a"></script>
+    <script src="/assets/js/vendor-currency-display.js?v=20261208a"></script>
+    <script src="/assets/js/markup-calc.js?v=20261210c"></script>
     <script>
       if (localStorage.getItem('s4l_vendorType') === 'casual') {
         window.location.replace('/account/vendor/add-product-casual.html');
@@ -792,15 +815,15 @@
     </script>
     <script src="/assets/js/vendor-guard.js"></script>
     <script src="/assets/js/tier-config.js"></script>
-    <script src="/assets/js/layout.js?v=20260814b"></script>
+    <script src="/assets/js/layout.js?v=20261210c"></script>
     <script>
-      window.__pageScripts = ['/assets/js/countries.js', '/assets/js/vendor-add-product.js?v=20260930a'];
+      window.__pageScripts = ['/assets/js/countries.js', '/assets/js/vendor-add-product.js?v=20261210c'];
 
       // Section tier map: section key  minimum tier required
       const SECTION_TIER = {
         inventory: 'refurbished',
         refurb:    'refurbished',
-        variants:  'professional',
+        variants:  'refurbished',
         addons:    'professional',
         seo:       'professional',
         video3:    'refurbished',
@@ -823,6 +846,11 @@
         const shipCheckboxWrap = document.getElementById('ship-checkbox-wrap');
         if (shipGrid) shipGrid.style.display = isBulkTier ? 'none' : '';
         if (shipCheckboxWrap) shipCheckboxWrap.style.display = isBulkTier ? 'flex' : 'none';
+        // Ships From (editable): refurbished ships its own stock with no CJ
+        // sync to auto-detect a warehouse, so it gets a manual country picker
+        // instead of professional/enterprise's CJ-detected one (set post-sync).
+        const shipsFromSection = document.getElementById('ships-from-section');
+        if (shipsFromSection) shipsFromSection.style.display = isBulkTier ? 'none' : '';
       }
 
       document.addEventListener('vendorLoaded', function(e) {
@@ -837,6 +865,11 @@
           }
         });
         applyOffersGate(type);
+
+        const shipsFromEl = document.getElementById('product-ships-from-editable');
+        if (shipsFromEl && !shipsFromEl.dataset.userSet) {
+          shipsFromEl.value = e.detail?.vendor?.country || 'GB';
+        }
       });
 
       // Fallback: if vendorLoaded already fired, use cached value
@@ -846,7 +879,7 @@
         applyOffersGate(cachedTier);
         document.querySelectorAll('[data-tier-section]').forEach(function(el) {
           const section = el.dataset.tierSection;
-          const required = TIER_RANK[{ inventory:'refurbished', refurb:'refurbished', variants:'professional', addons:'professional', seo:'professional', video3:'refurbished', video4:'professional', video5:'professional' }[section]] || 1;
+          const required = TIER_RANK[{ inventory:'refurbished', refurb:'refurbished', variants:'refurbished', addons:'professional', seo:'professional', video3:'refurbished', video4:'professional', video5:'professional' }[section]] || 1;
           if (rank < required) el.style.display = 'none';
         });
       }

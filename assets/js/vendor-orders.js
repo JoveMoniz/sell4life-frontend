@@ -278,6 +278,12 @@ async function loadVendorOrders(status = 'all', q = '') {
     ordersPage = 1;
     renderOrdersPage(1);
 
+    const countEl = document.getElementById('filterCount');
+    if (countEl) {
+      const n = lastOrders.length;
+      countEl.textContent = `${n} order${n === 1 ? '' : 's'}`;
+    }
+
   } catch (err) {
     console.error(err);
     container.innerHTML = '<p>Could not load orders</p>';

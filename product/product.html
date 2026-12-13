@@ -8,14 +8,23 @@
   <meta property="og:title" content="Sell4Life | Product" />
   <meta property="og:description" content="Shop on Sell4Life — unique products from independent sellers." />
   <meta property="og:type" content="product" />
+  <meta property="og:site_name" content="Sell4Life" />
+  <!-- Fallback image — product.js overrides this with the product's real
+       first image once it loads, same progressive-enhancement pattern as
+       the og:title/og:description overrides just below. No static
+       canonical/og:url here: product.js already injects a per-product
+       canonical tag dynamically (see product.js's "Canonical URL" block),
+       and a second static one would conflict with it. -->
+  <meta property="og:image" content="https://sell4life.com/assets/images/hero/favicon.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png">
-  <link rel="stylesheet" href="/assets/css/layout.css?v=20260831a" />
-  <link rel="stylesheet" href="/assets/css/product.css?v=20260913c" />
-  <link rel="stylesheet" href="/assets/css/gallery-slider.css?v=20260714a" />
+  <link rel="stylesheet" href="/assets/css/layout.css?v=20261118a" />
+  <link rel="stylesheet" href="/assets/css/product.css?v=20261210c" />
+  <link rel="stylesheet" href="/assets/css/gallery-slider.css?v=20261210c" />
   <link rel="stylesheet" href="/assets/css/quick-add.css?v=20260914a" />
   <link rel="stylesheet" href="/assets/css/reviews.css?v=20260622b" />
   <link rel="stylesheet" href="/assets/css/product-card.css?v=20260915a" />
-  <link rel="stylesheet" href="/assets/css/messages.css?v=20260811c" />
+  <link rel="stylesheet" href="/assets/css/messages.css?v=20261210c" />
     <style id="s4l-fouc">html{visibility:hidden}</style>
   </head>
 <body class="s4l-loading">
@@ -62,13 +71,15 @@
       <p class="pd-shipping-note" id="pd-collection-note">Collect in person, or arrange your own courier to collect on your behalf.</p>
       <p class="pd-delivery-estimate" id="pd-delivery-estimate"></p>
       <p class="pd-ships-from" id="pd-ships-from"></p>
+      <p class="pd-ships-from" id="pd-item-location"></p>
 
       <!-- Delivery & Returns info — postage line depends on the seller's free-returns setting -->
       <div class="pd-returns-info">
+        <p class="pd-returns-item pd-returns-good"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> Secure payment via Stripe.</p>
         <p class="pd-returns-item pd-returns-good" id="pd-free-delivery"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> Free delivery included.</p>
         <p class="pd-returns-item pd-returns-good"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> 14-day returns available.</p>
         <p class="pd-returns-item" id="pd-returns-postage-note">For change-of-mind returns, return postage may be paid by the buyer.</p>
-        <p class="pd-returns-item">Faulty, damaged, incorrect or misdescribed items are covered by our <a href="/returns-refunds.html">Returns &amp; Refunds Policy</a>.</p>
+        <p class="pd-returns-item">Faulty, damaged, incorrect or misdescribed items are covered by our <a href="/returns/">Returns &amp; Refunds Policy</a>.</p>
       </div>
 
       <!-- Variants (hidden until product loads) -->
@@ -189,9 +200,28 @@
       "/assets/js/product-card.js",
       "/assets/js/gallery-slider.js",
       "/assets/js/countries.js",
-      "/assets/js/product.js?v=20260927a"
+      "/assets/js/product.js?v=20261209a"
     ];
   </script>
+
+  <!-- See index.html for why this exists: the real header/footer load via
+       JavaScript and are invisible without it. The product's own
+       JSON-LD/canonical tag (added by product.js once the product loads)
+       has the same blind spot, but that's a separate, larger fix. -->
+  <noscript>
+    <nav aria-label="Site links">
+      <a href="/">Home</a> |
+      <a href="/shop/">Shop</a> |
+      <a href="/about/">About Us</a> |
+      <a href="/contact/">Contact</a> |
+      <a href="/faq/">FAQs</a> |
+      <a href="/terms/">Terms &amp; Conditions</a> |
+      <a href="/privacy/">Privacy Policy</a> |
+      <a href="/returns/">Return Policy</a> |
+      <a href="/buyer-protection/">Buyer Protection</a> |
+      <a href="/vendor-tax-guide/">Vendor Tax Guide</a>
+    </nav>
+  </noscript>
 
 </body>
 </html>

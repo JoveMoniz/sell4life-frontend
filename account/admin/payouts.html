@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Payouts | Admin</title>
+    <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
+    <link rel="stylesheet" href="/assets/css/admin.css?v=20261210b" />
+    <style>
+      #logoutBtn { padding: 5px 10px; font-size: 12px; font-weight: 500; }
+
+      .py-body {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 20px 60px;
+      }
+
+      .py-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding: 10px 0 14px;
+      }
+      .py-tab-btn {
+        padding: 5px 14px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #fff;
+        font-size: 13px;
+        cursor: pointer;
+        transition: background .12s, color .12s, border-color .12s;
+      }
+      .py-tab-btn.active,
+      .py-tab-btn:hover {
+        background: #0b6b6a;
+        color: #fff;
+        border-color: #0b6b6a;
+      }
+      .filter-count {
+        margin: -4px 0 10px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #6b7280;
+      }
+
+      .py-toolbar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+      }
+      .py-search {
+        flex: 1 1 260px;
+        max-width: 360px;
+        padding: 7px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      .btn-export {
+        padding: 6px 14px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #fff;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .btn-export:hover { border-color: #0b6b6a; color: #0b6b6a; }
+
+      .py-count { font-weight: 400; color: #9ca3af; font-size: 12px; margin-left: 8px; }
+
+      .py-table-wrap { overflow-x: auto; }
+      .py-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        min-width: 820px;
+      }
+      .py-table th {
+        text-align: left;
+        padding: 8px 10px;
+        background: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #6b7280;
+        white-space: nowrap;
+      }
+      .py-table td {
+        padding: 9px 10px;
+        border-bottom: 1px solid #f3f4f6;
+        vertical-align: middle;
+      }
+      .py-table tr:last-child td { border-bottom: none; }
+      .py-table tr:hover td { background: #f9fafb; }
+      .py-num { text-align: right; font-variant-numeric: tabular-nums; }
+      .py-loading { color: #9ca3af; text-align: center; padding: 30px; font-size: 14px; }
+
+      .py-status {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: capitalize;
+      }
+      .py-status.requested { background:#fef9c3; color:#854d0e; }
+      .py-status.paid       { background:#dcfce7; color:#166534; }
+      .py-status.rejected   { background:#fee2e2; color:#991b1b; }
+
+      .py-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .py-ref-input {
+        width: 110px;
+        padding: 4px 6px;
+        border: 1px solid #d1d5db;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      .py-btn-paid, .py-btn-reject {
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        cursor: pointer;
+        border: 1px solid transparent;
+      }
+      .py-btn-paid   { background: #0b6b6a; color: #fff; }
+      .py-btn-reject { background: #fff; color: #b91c1c; border-color: #fecaca; }
+
+      .py-manual-wrap { margin-bottom: 18px; }
+      .py-manual-toggle {
+        padding: 6px 14px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #fff;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .py-manual-toggle:hover { border-color: #0b6b6a; color: #0b6b6a; }
+      .py-manual-panel {
+        display: none;
+        margin-top: 10px;
+        padding: 14px 16px;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-radius: 8px;
+        max-width: 520px;
+      }
+      .py-manual-panel.is-open { display: block; }
+      .py-manual-note {
+        font-size: 12px;
+        color: #92400e;
+        margin: 0 0 10px;
+      }
+      .py-manual-row { position: relative; margin-bottom: 10px; }
+      .py-manual-input {
+        width: 100%;
+        padding: 7px 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 13px;
+        box-sizing: border-box;
+      }
+      .py-manual-results {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: #fff;
+        border: 1px solid #d1d5db;
+        border-top: none;
+        border-radius: 0 0 6px 6px;
+        max-height: 220px;
+        overflow-y: auto;
+        z-index: 5;
+        display: none;
+      }
+      .py-manual-results.is-open { display: block; }
+      .py-manual-result-item {
+        padding: 7px 10px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .py-manual-result-item:hover { background: #f9fafb; }
+      .py-manual-result-item small { display: block; color: #6b7280; }
+      .py-manual-selected {
+        font-size: 13px;
+        margin-bottom: 10px;
+        padding: 6px 10px;
+        background: #fff;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        display: none;
+      }
+      .py-manual-selected.is-open { display: block; }
+      .py-manual-submit {
+        padding: 6px 16px;
+        border: none;
+        border-radius: 6px;
+        background: #0b6b6a;
+        color: #fff;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .py-manual-submit:disabled { background: #9ca3af; cursor: not-allowed; }
+      .py-manual-msg { font-size: 12px; margin-left: 10px; }
+    </style>
+  </head>
+
+  <body class="admin">
+
+    <!-- TOP BAR -->
+    <div class="admin-sticky">
+      <div class="admin-top">
+        <header class="admin-header">
+          <a href="/index.html" class="admin-logo">
+            <span class="logo-dollar">$</span>
+            <span class="logo-text">ell</span>
+            <span class="logo-four">4</span>
+            <span class="logo-text">Life</span>
+          </a>
+        </header>
+        <div class="admin-title">
+          <a href="/account/admin/index.html" class="admin-back">← dashboard</a>
+          <h1>Payouts</h1>
+        </div>
+        <button id="logoutBtn">Log out</button>
+      </div>
+    </div>
+
+    <div class="py-body">
+
+      <!-- STATUS TABS -->
+      <div class="py-tabs">
+        <button type="button" class="py-tab-btn" data-status="requested">Requested</button>
+        <button type="button" class="py-tab-btn" data-status="paid">Paid</button>
+        <button type="button" class="py-tab-btn" data-status="rejected">Rejected</button>
+        <button type="button" class="py-tab-btn active" data-status="all">All</button>
+      </div>
+      <div id="filterCount" class="filter-count"></div>
+
+      <!-- PERIOD FILTER -->
+      <div class="py-tabs">
+        <button type="button" class="py-tab-btn active" data-period="all">All Time</button>
+        <button type="button" class="py-tab-btn" data-period="today">Today</button>
+        <button type="button" class="py-tab-btn" data-period="yesterday">Yesterday</button>
+        <button type="button" class="py-tab-btn" data-period="week">This Week</button>
+        <button type="button" class="py-tab-btn" data-period="month">This Month</button>
+        <button type="button" class="py-tab-btn" data-period="quarter">This Quarter</button>
+        <button type="button" class="py-tab-btn" data-period="rolling12">Last 12 Months</button>
+        <button type="button" class="py-tab-btn" data-period="year">Year to Date</button>
+      </div>
+
+      <div class="py-toolbar">
+        <input type="text" id="py-search" class="py-search" placeholder="Search by store, email, or reference…" />
+        <button type="button" class="btn-export" id="btn-run-worker">Run payout worker now</button>
+        <span id="py-worker-msg" style="font-size:0.78rem;color:#6b7280"></span>
+        <button type="button" class="btn-export" id="btn-export-csv" style="margin-left:auto">Export CSV</button>
+      </div>
+
+      <!-- MANUAL PAYOUT OVERRIDE -->
+      <div class="py-manual-wrap">
+        <button type="button" class="py-manual-toggle" id="py-manual-toggle">+ Create manual payout (below £20 minimum)</button>
+        <div class="py-manual-panel" id="py-manual-panel">
+          <p class="py-manual-note">For a seller whose balance will never reach the normal £20 minimum (e.g. one small sale, no further activity). This creates a payout request for their exact current balance — approve/mark it paid like any other request below.</p>
+          <div class="py-manual-row">
+            <input type="text" id="py-manual-search" class="py-manual-input" placeholder="Search vendor by store name or email…" autocomplete="off" />
+            <div class="py-manual-results" id="py-manual-results"></div>
+          </div>
+          <div class="py-manual-selected" id="py-manual-selected"></div>
+          <div class="py-manual-row">
+            <input type="text" id="py-manual-note-input" class="py-manual-input" placeholder="Note (optional)" />
+          </div>
+          <button type="button" class="py-manual-submit" id="py-manual-submit" disabled>Create Manual Payout</button>
+          <span class="py-manual-msg" id="py-manual-msg"></span>
+        </div>
+      </div>
+
+      <div class="py-table-wrap">
+        <table class="py-table">
+          <thead>
+            <tr>
+              <th>Vendor</th>
+              <th class="py-num">Amount</th>
+              <th>Status</th>
+              <th>Requested</th>
+              <th>Processed</th>
+              <th>Reference</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="py-table-body">
+            <tr><td colspan="7" class="py-loading">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/icons.js"></script>
+    <script src="/assets/js/client-info.js"></script>
+    <script src="/assets/js/require-admin.js"></script>
+    <script type="module" src="/assets/js/admin-payouts.js?v=20261210a"></script>
+    <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
+  </body>
+</html>

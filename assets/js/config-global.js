@@ -16,14 +16,14 @@
 
   window.API_BASE = isLocal
     ? 'http://localhost:5000/api'
-    : 'https://sell4life-backend.onrender.com/api';
+    : 'https://sell4life-backend-prod.onrender.com/api';
 
   // --------------------------------------------------
   // Stripe publishable key
   // --------------------------------------------------
 
   window.STRIPE_PUBLISHABLE_KEY =
-    'pk_test_51T5d67A1Mw7MF8uC9jIxvbO2ryqXdag6Og5z6r8sAUPGsEMYM5Tn9ymJOpTBaGYvndAApYvVEig5KQjNJf2KXW2k00ZLHNXPaM';
+    'pk_live_51T5d4uPSg7d2gQiCtuvr2HioMqXscCfkD5Yr38rKahOrgnUyowqAJm2qNXkPcRZ5JUCJkDldpfdMxgRcZDeCIBmd005NXY0Nyv';
 
   // --------------------------------------------------
   // HTML-escaping helper — defined here (not a separately loaded file)
@@ -63,6 +63,13 @@
   //  page renders causes a flash of unstyled content)
   // --------------------------------------------------
   const _v = Date.now();
+
+  // Note: the site-usage recorder (client-info.js) is a static <script>
+  // tag on every page now, not injected from here — some browser privacy
+  // tools silently block scripts that get added to the page dynamically
+  // after load, even when the filename/endpoint has nothing tracker-like
+  // about it. A static tag is indistinguishable from any other first-party
+  // script and isn't affected.
 
   const isAdminPage = location.pathname.includes('/account/admin/');
   const isVendorPage = location.pathname.includes('/account/vendor/');

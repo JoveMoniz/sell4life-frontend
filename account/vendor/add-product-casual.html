@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>List an Item | Sell4Life</title>
-    <link rel="stylesheet" href="/assets/css/layout.css?v=20260831a" />
-    <link rel="stylesheet" href="/assets/css/vendor.css?v=20260831c" />
+    <link rel="stylesheet" href="/assets/css/layout.css?v=20261118a" />
+    <link rel="stylesheet" href="/assets/css/vendor.css?v=20261213a" />
     <style>
       .cl-form { max-width: 640px; display: flex; flex-direction: column; gap: 22px; }
 
@@ -303,7 +303,7 @@
                 <input type="number" id="cl-price" placeholder="0.00" min="0.01" step="0.01" required />
               </div>
               <div class="cl-field">
-                <label for="cl-compare-price">Compare Price / RRP (£) <span class="cl-optional">Shown crossed-out</span></label>
+                <label for="cl-compare-price">Bought new for (£) <span class="cl-optional">Shown to buyers for comparison, not crossed out</span></label>
                 <input type="number" id="cl-compare-price" placeholder="0.00" min="0" step="0.01" />
               </div>
             </div>
@@ -330,6 +330,18 @@
                 <option value="custom">Custom — choose countries</option>
               </select>
               <select id="cl-shipping-countries" multiple size="6" style="display:none;margin-top:8px"></select>
+            </div>
+
+            <!-- Ships from -->
+            <div class="cl-field">
+              <label for="cl-ships-from">Ships from <span class="cl-optional">Where this item is actually being posted from</span></label>
+              <select id="cl-ships-from"></select>
+            </div>
+
+            <!-- General area (shown to buyers) -->
+            <div class="cl-field">
+              <label for="cl-item-location">General area <span class="cl-optional">Shown to buyers — an area and/or postcode district only, e.g. "East London, E16" or "Manchester, M1", never a full postcode or address</span></label>
+              <input type="text" id="cl-item-location" placeholder="e.g. East London, E16" maxlength="60" />
             </div>
 
             <!-- Accept Offers -->
@@ -395,7 +407,7 @@
     <script src="/assets/js/config-global.js"></script>
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
-    <script src="/assets/js/vendor-currency-display.js?v=20261002a"></script>
+    <script src="/assets/js/vendor-currency-display.js?v=20261208a"></script>
     <script src="/assets/js/countries.js"></script>
     <script>
       // Redirect non-casual vendors to the full form
@@ -411,7 +423,14 @@
         try {
           const token = localStorage.getItem('s4l_token');
           const res = await fetch(`${window.API_BASE}/vendor/me`, { headers: { Authorization: `Bearer ${token}` } });
-          if (res.ok) displayCurrency = (await res.json()).displayCurrency || null;
+          if (res.ok) {
+            const data = await res.json();
+            displayCurrency = data.displayCurrency || null;
+            const shipsFromEl = document.getElementById('cl-ships-from');
+            if (shipsFromEl && !shipsFromEl.dataset.userSet) {
+              shipsFromEl.value = data.vendor?.country || 'GB';
+            }
+          }
           if (displayCurrency) relabelVendorMoneyFields(document, displayCurrency);
         } catch { /* falls back to GBP */ }
       })();
@@ -777,6 +796,8 @@
               shipping: document.getElementById('cl-shipping').value,
               shippingScope: document.getElementById('cl-shipping-scope').value,
               shippingCountries: Array.from(document.getElementById('cl-shipping-countries').selectedOptions).map(function(o) { return o.value; }),
+              shipsFrom: document.getElementById('cl-ships-from').value,
+              itemLocation: document.getElementById('cl-item-location').value,
               acceptOffers: document.getElementById('cl-accept-offers').checked,
               condition: document.getElementById('cl-condition').value,
               category: document.getElementById('cl-category').value,
@@ -854,6 +875,21 @@
         saveDraftDebounced();
       });
       shipCountriesEl.addEventListener('change', saveDraftDebounced);
+
+      // ── Ships from (defaults to the vendor's own country once /vendor/me
+      // resolves, above — manual changes are flagged so that default never
+      // clobbers a choice the vendor already made) ─────────────────────
+      const shipsFromEl = document.getElementById('cl-ships-from');
+      if (Array.isArray(window.S4L_COUNTRIES)) {
+        shipsFromEl.innerHTML = window.S4L_COUNTRIES
+          .map(function(c) { return '<option value="' + c.code + '">' + c.name + '</option>'; }).join('');
+        shipsFromEl.value = 'GB';
+      }
+      shipsFromEl.addEventListener('change', function() {
+        shipsFromEl.dataset.userSet = '1';
+        saveDraftDebounced();
+      });
+      document.getElementById('cl-item-location').addEventListener('input', saveDraftDebounced);
 
       // ── Category / subcategory dropdowns ────────────────────────
       const CATEGORIES = [
@@ -1239,6 +1275,8 @@
               collectionOnly,
               shippingScope,
               shippingCountries,
+              shippingOriginCountry: document.getElementById('cl-ships-from').value,
+              itemLocation: document.getElementById('cl-item-location').value.trim(),
               condition,
               acceptOffers,
               category,
@@ -1327,6 +1365,12 @@
             o.selected = d.shippingCountries.includes(o.value);
           });
         }
+        if (d.shipsFrom) {
+          const shipsFromEl = document.getElementById('cl-ships-from');
+          shipsFromEl.value = d.shipsFrom;
+          shipsFromEl.dataset.userSet = '1';
+        }
+        if (d.itemLocation) document.getElementById('cl-item-location').value = d.itemLocation;
         document.getElementById('cl-accept-offers').checked = d.acceptOffers !== false;
         document.getElementById('cl-bullets').value = d.bullets || '';
         setConditionValue(d.condition);
@@ -1392,6 +1436,6 @@
         } catch {}
       })();
     </script>
-    <script src="/assets/js/layout.js?v=20260814b"></script>
+    <script src="/assets/js/layout.js?v=20261210c"></script>
   </body>
 </html>

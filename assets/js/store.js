@@ -82,7 +82,13 @@
       }
       document.getElementById('store-hero').style.display = 'block';
       if (window.S4L_CURRENCY_READY) await window.S4L_CURRENCY_READY;
-      renderProducts(products || []);
+      // /stores/:slug returns each product's `vendor` as a bare id (lean()
+      // query, not populated) — product-card.js needs a populated
+      // `vendor.type` object to know this is a casual listing (and so show
+      // "Bought new for X" plain instead of struck-through like a
+      // professional RRP), so attach it here from the store's own type.
+      const taggedProducts = (products || []).map(p => ({ ...p, vendor: { _id: p.vendor, id: p.vendor, type: store.type } }));
+      renderProducts(taggedProducts);
     } catch (err) {
       console.error('Store load error:', err);
       showError('Unable to load store. Please try again later.');

@@ -76,8 +76,9 @@ async function loadTransactions() {
     if (foundingBanner) {
       if (founding?.active) {
         foundingBanner.hidden = false;
-        const rateNote = foundingRatePct === 0 ? "you're paying 0% platform fee" : `you're paying a discounted ${foundingRatePct}% platform fee`;
-        foundingBanner.innerHTML = `<svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><circle cx="12" cy="8" r="5"/><path d="M9 12.5L7 21l5-3 5 3-2-8.5"/></svg> Founding Seller — ${rateNote}. ${founding.remaining} free sale${founding.remaining !== 1 ? 's' : ''} left (${founding.used}/${founding.limit} used, normally ${Math.round(summary.normalCommissionRate * 100)}%).${foundingJoinedText}`;
+        const rateNote = foundingRatePct === 0 ? "you're paying 0% platform commission" : `you're paying a discounted ${foundingRatePct}% platform commission`;
+        const stripeNote = "Stripe's own payment-processing fee (currently ~1.4% + £0.20 per sale) is never waived and is already included in the Platform Fee figure below.";
+        foundingBanner.innerHTML = `<svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><circle cx="12" cy="8" r="5"/><path d="M9 12.5L7 21l5-3 5 3-2-8.5"/></svg> Founding Seller — ${rateNote}. ${stripeNote} ${founding.remaining} free sale${founding.remaining !== 1 ? 's' : ''} left (${founding.used}/${founding.limit} used, normally ${Math.round(summary.normalCommissionRate * 100)}%).${foundingJoinedText}`;
       } else if (founding?.enrolled) {
         foundingBanner.hidden = false;
         foundingBanner.textContent = `Your Founding Seller sales have all been used (${founding.used}/${founding.limit}) — the normal ${Math.round(summary.normalCommissionRate * 100)}% rate now applies.${foundingJoinedText}`;
@@ -99,6 +100,16 @@ async function loadTransactions() {
 
     const feeEl = document.getElementById('txn-commission');
     if (feeEl) feeEl.textContent = fmtVendorMoney(summary.totalCommission || 0, dc);
+
+    const feeSubEl = document.getElementById('txn-commission-sub');
+    if (feeSubEl) {
+      if (founding?.active) {
+        feeSubEl.textContent = `${foundingRatePct}% + (1.4% + £0.20)`;
+        feeSubEl.hidden = false;
+      } else {
+        feeSubEl.hidden = true;
+      }
+    }
 
     const shippingCard = document.getElementById('txn-shipping-card');
     const shippingEl   = document.getElementById('txn-shipping');
@@ -512,7 +523,7 @@ async function loadPayouts() {
       if (reserveLabel) {
         const rate    = Math.round((data.reserveRate || 0.10) * 100);
         const trusted = data.trustedSeller ? ' · <svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> Trusted' : '';
-        reserveLabel.textContent = `In Reserve (${rate}%${trusted})`;
+        reserveLabel.innerHTML = `In Reserve (${rate}%${trusted})`;
       }
       reserveCard.hidden = false;
     }

@@ -16,7 +16,7 @@ function authFetch(url, opts = {}) {
 }
 
 function fmt(n) {
-  return '£' + Number(n || 0).toFixed(2);
+  return '£' + Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /* ======================================================

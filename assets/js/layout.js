@@ -48,34 +48,15 @@ function drawLogoUnderline(svgId, txtId, yLine, sw) {
 // GLOBAL FUNCTIONS
 // =====================================================
 
+// Delegates to the dynamically-created showConfirm dialog below (defined in
+// this same file) instead of a static #confirmModal that used to sit in the
+// page's initial HTML — that markup ("Are you sure? / Delete / Cancel") was
+// always present in the DOM (just CSS-hidden), so crawlers rendering the
+// page picked it up as real footer-adjacent content. showConfirm only
+// creates its DOM nodes at the moment it's actually called, so there's
+// nothing for a crawler to see until a user triggers it.
 window.confirmAction = function (message) {
-  return new Promise((resolve) => {
-    const modal = document.getElementById('confirmModal');
-    if (!modal) return resolve(false);
-
-    const text = document.getElementById('confirmText');
-    const yes = document.getElementById('confirmYes');
-    const no = document.getElementById('confirmNo');
-
-    text.textContent = message;
-    modal.style.display = 'flex';
-
-    const cleanup = () => {
-      modal.style.display = 'none';
-      yes.onclick = null;
-      no.onclick = null;
-    };
-
-    yes.onclick = () => {
-      cleanup();
-      resolve(true);
-    };
-
-    no.onclick = () => {
-      cleanup();
-      resolve(false);
-    };
-  });
+  return window.showConfirm(message);
 };
 
 /* ── Styled dialogs ── */
@@ -164,6 +145,57 @@ function logout() {
 
 const isVendorPage = path.includes('/account/vendor/');
 
+// Renders window.BUSINESS_INFO / window.SOCIAL_LINKS (set in config-global.js)
+// into whatever mount points are passed in — skips any field left as an
+// empty string entirely (no blank line, no empty link) rather than just
+// hiding it with CSS. Exposed on window so the Contact page (which has its
+// own business-details block, not produced by the footer-injection path
+// below) can call it too, instead of hardcoding the same values a second
+// time and risking the two drifting apart.
+// Real brand glyphs in each platform's actual brand color, not the site's
+// generic single-stroke icon set (icons.js's s4lIcon) — those are
+// deliberately plain, single-color line-icons for UI chrome, but a social
+// badge needs to actually look like the real platform logo (including its
+// color) to be recognizable at a glance. Instagram's is its real brand
+// gradient; TikTok's is the standard black treatment used on a light badge.
+const SOCIAL_ICONS = {
+  Facebook: '<svg viewBox="0 0 24 24" width="18" height="18" fill="#1877F2"><path d="M22 12a10 10 0 10-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.1 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0022 12z"/></svg>',
+  Instagram: '<svg viewBox="0 0 24 24" width="18" height="18"><defs><linearGradient id="s4lIgGrad" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFDD55"/><stop offset="40%" stop-color="#E4405F"/><stop offset="100%" stop-color="#833AB4"/></linearGradient></defs><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="none" stroke="url(#s4lIgGrad)" stroke-width="1.8"/><circle cx="12" cy="12" r="4.3" fill="none" stroke="url(#s4lIgGrad)" stroke-width="1.8"/><circle cx="17.3" cy="6.7" r="1.1" fill="#E4405F"/></svg>',
+  TikTok: '<svg viewBox="0 0 24 24" width="18" height="18" fill="#000"><path d="M16.6 5.82a4.28 4.28 0 01-1.06-2.82h-3.09v12.4a2.59 2.59 0 01-2.59 2.5 2.6 2.6 0 01-2.6-2.6c0-1.72 1.66-3.02 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 004.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg>',
+  LinkedIn: '<svg viewBox="0 0 24 24" width="18" height="18" fill="#0A66C2"><path d="M19 3a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h14zM8.34 18.34V9.75H5.67v8.59h2.67zM7 8.63a1.56 1.56 0 100-3.12 1.56 1.56 0 000 3.12zm11.34 9.71v-4.66c0-2.5-1.33-3.66-3.1-3.66a2.68 2.68 0 00-2.43 1.34h-.04V9.75H10.1c.04.75 0 8.59 0 8.59h2.67v-4.8c0-.26.02-.51.1-.7.21-.51.69-1.05 1.5-1.05 1.06 0 1.48.8 1.48 1.98v4.57h2.68z"/></svg>',
+};
+
+function renderBusinessInfo(infoEl, socialEl) {
+  const info = window.BUSINESS_INFO || {};
+  const social = window.SOCIAL_LINKS || {};
+  const esc = window.escHtml || ((s) => s);
+
+  if (infoEl) {
+    const lines = [];
+    if (info.name) lines.push(esc(info.name));
+    if (info.address) lines.push(esc(info.address));
+    if (info.companyNumber) lines.push(`Company No. ${esc(info.companyNumber)}`);
+    if (info.vat) lines.push(`VAT No. ${esc(info.vat)}`);
+    if (info.icoRegistration) lines.push(`ICO Reg. <a href="https://ico.org.uk/ESDWebPages/Entry/${esc(info.icoRegistration)}" target="_blank" rel="noopener noreferrer">${esc(info.icoRegistration)}</a>`);
+    if (info.email) lines.push(`<a href="mailto:${esc(info.email)}">${esc(info.email)}</a>`);
+    infoEl.innerHTML = lines.join('<br />');
+  }
+
+  if (socialEl) {
+    const entries = [
+      ['Facebook', social.facebook],
+      ['Instagram', social.instagram],
+      ['TikTok', social.tiktok],
+      ['LinkedIn', social.linkedin],
+    ].filter(([, url]) => !!url);
+    socialEl.innerHTML = entries
+      .map(([label, url]) =>
+        `<a href="${esc(url)}" aria-label="${esc(label)}" target="_blank" rel="noopener noreferrer">${SOCIAL_ICONS[label]}</a>`)
+      .join('');
+  }
+}
+window.s4lRenderBusinessInfo = renderBusinessInfo;
+
 async function loadLayout() {
   if (!shouldInjectLayout) return;
 
@@ -191,6 +223,10 @@ async function loadLayout() {
         const html = await res.text();
         document.body.insertAdjacentHTML('beforeend', html);
         drawLogoUnderline('s4l-logo-footer', 's4l-logo-txt-f', 28, '1.5');
+        renderBusinessInfo(
+          document.getElementById('footer-business-info'),
+          document.getElementById('footer-social-links')
+        );
       }
     } catch (err) {
       console.warn('Footer skipped', err);
@@ -265,20 +301,11 @@ async function loadVendorSidebar() {
   // Inject mobile bar immediately (before async fetch) so it appears instantly
   injectMobileBar();
 
-  // Vendor pages don't load footer.html so toast + confirmModal would be missing
+  // Vendor pages don't load footer.html so #toast would be missing — the
+  // confirm dialog itself (window.confirmAction → showConfirm) no longer
+  // needs any static markup, it creates its own DOM on demand.
   if (!document.getElementById('toast')) {
-    document.body.insertAdjacentHTML('beforeend',
-      '<div id="toast" class="toast"></div>' +
-      '<div id="confirmModal" class="confirm-modal">' +
-        '<div class="confirm-box">' +
-          '<p id="confirmText">Are you sure?</p>' +
-          '<div class="confirm-actions">' +
-            '<button id="confirmYes" class="btn-danger">Confirm</button>' +
-            '<button id="confirmNo" class="btn-cancel">Cancel</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>'
-    );
+    document.body.insertAdjacentHTML('beforeend', '<div id="toast" class="toast"></div>');
   }
 
   // URL is the most reliable signal — casual pages always have '-casual' in the path
@@ -413,17 +440,27 @@ async function loadMessageBadge(container) {
 function injectMobileBar() {
   if (document.querySelector('.vendor-mobile-bar')) return;
 
-  // Top bar: hamburger + avatar + store name
+  // Top bar: avatar + store name (menu trigger is a separate floating
+  // button, not inside this bar — see vendor-mobile-fab below)
   const bar = document.createElement('div');
   bar.className = 'vendor-mobile-bar';
   bar.innerHTML = `
-    <button class="vendor-hamburger" type="button" aria-label="Open menu">&#9776;</button>
     <div class="vendor-bar-identity">
       <div class="vendor-bar-avatar" id="mobile-bar-avatar"></div>
       <span class="vendor-bar-store" id="mobile-store-name"></span>
     </div>
   `;
   document.body.prepend(bar);
+
+  // Floating menu button, fixed at a middle-left, one-handed-reachable
+  // position — the old top-left hamburger required a thumb stretch or a
+  // second hand on a tall phone screen.
+  const fab = document.createElement('button');
+  fab.type = 'button';
+  fab.className = 'vendor-mobile-fab';
+  fab.setAttribute('aria-label', 'Open menu');
+  fab.innerHTML = '&#9776;';
+  document.body.appendChild(fab);
 
   // Dropdown nav — tier-aware
   const currentPath = window.location.pathname;
@@ -438,23 +475,27 @@ function injectMobileBar() {
     casual: [
       { href: '/',                                       label: `${window.s4lIcon ? window.s4lIcon('home') : ''} Back to Site`, cls: 'vendor-nav-home' },
       { href: '/account/vendor/dashboard-casual.html',   label: 'Dashboard' },
+      { href: '/account/vendor/performance.html',        label: 'Performance' },
       { href: '/account/vendor/products.html',           label: 'My Listings' },
       { href: '/account/vendor/add-product-casual.html', label: 'Add Product' },
       { href: '/account/vendor/orders.html',             label: 'Orders' },
       { href: '/account/vendor/payouts.html',            label: 'Payouts' },
       { href: '/account/vendor/messages.html',           label: 'Messages', badge: 'mob-msg-badge' },
+      { href: '/account/vendor/support.html',            label: 'Contact Support' },
       { href: '/account/vendor/settings.html',           label: 'Store Settings' },
       { href: '/account/signin.html',                    label: 'Logout', cls: 'vendor-logout' },
     ],
     refurbished: [
       { href: '/',                                       label: `${window.s4lIcon ? window.s4lIcon('home') : ''} Back to Site`, cls: 'vendor-nav-home' },
       { href: '/account/vendor/dashboard.html',          label: 'Dashboard' },
+      { href: '/account/vendor/performance.html',        label: 'Performance' },
       { href: '/account/vendor/products.html',           label: 'Products' },
       { href: '/account/vendor/add-product.html',        label: 'Add Product' },
       { href: '/account/vendor/orders.html',             label: 'Orders' },
       { href: '/account/vendor/transactions.html',       label: 'Transactions' },
       { href: '/account/vendor/payouts.html',            label: 'Payouts' },
       { href: '/account/vendor/messages.html',           label: 'Messages', badge: 'mob-msg-badge' },
+      { href: '/account/vendor/support.html',            label: 'Contact Support' },
       { href: '/account/vendor/settings.html',           label: 'Store Settings' },
       { href: '/account/vendor/screen-recorder.html',    label: `${window.s4lIcon ? window.s4lIcon('video') : ''} Screen Recorder` },
       { href: '/account/signin.html',                    label: 'Logout', cls: 'vendor-logout' },
@@ -462,12 +503,14 @@ function injectMobileBar() {
     professional: [
       { href: '/',                                       label: `${window.s4lIcon ? window.s4lIcon('home') : ''} Back to Site`, cls: 'vendor-nav-home' },
       { href: '/account/vendor/dashboard.html',          label: 'Dashboard' },
+      { href: '/account/vendor/performance.html',        label: 'Performance' },
       { href: '/account/vendor/products.html',           label: 'Products' },
       { href: '/account/vendor/add-product.html',        label: 'Add Product' },
       { href: '/account/vendor/orders.html',             label: 'Orders' },
       { href: '/account/vendor/transactions.html',       label: 'Transactions' },
       { href: '/account/vendor/payouts.html',            label: 'Payouts' },
       { href: '/account/vendor/messages.html',           label: 'Messages', badge: 'mob-msg-badge' },
+      { href: '/account/vendor/support.html',            label: 'Contact Support' },
       { href: '/account/vendor/settings.html',           label: 'Store Settings' },
       { href: '/account/vendor/tools.html',              label: 'Tools' },
       { href: '/account/vendor/screen-recorder.html',    label: `${window.s4lIcon ? window.s4lIcon('video') : ''} Screen Recorder` },
@@ -518,15 +561,15 @@ function injectMobileBar() {
     });
   }
 
-  // Toggle dropdown on hamburger
-  bar.querySelector('.vendor-hamburger').addEventListener('click', (e) => {
+  // Toggle dropdown on the floating menu button
+  fab.addEventListener('click', (e) => {
     e.stopPropagation();
     nav.classList.toggle('open');
   });
 
   // Close on outside tap
   document.addEventListener('click', (e) => {
-    if (!bar.contains(e.target)) nav.classList.remove('open');
+    if (!bar.contains(e.target) && !fab.contains(e.target)) nav.classList.remove('open');
   });
 }
 
@@ -1114,19 +1157,38 @@ function initCookieBanner() {
 
   const banner = document.createElement('div');
   banner.className = 's4l-cookie-banner';
+  // Keeps this boilerplate text out of Google's search snippet selection —
+  // harmless either way since every page now also has a real description.
+  banner.setAttribute('data-nosnippet', '');
   banner.innerHTML = `
     <p class="s4l-cookie-text">We use cookies to keep you signed in and process payments securely. No advertising or tracking.</p>
     <div class="s4l-cookie-actions">
       <button id="cookieAccept" class="s4l-cookie-btn">Accept</button>
-      <a href="/legal/privacy.html" class="s4l-cookie-link">Privacy Policy</a>
+      <a href="/privacy/" class="s4l-cookie-link">Privacy Policy</a>
     </div>`;
   document.body.appendChild(banner);
 
-  requestAnimationFrame(() => requestAnimationFrame(() => banner.classList.add('s4l-cookie-visible')));
+  // The banner is fixed to the viewport bottom, and the footer's social
+  // icons are the very last thing on the page — with nothing reserving
+  // space for the banner, it sat directly on top of them and swallowed
+  // every tap (the other footer links, being higher up, were unaffected).
+  // Push the page content up by the banner's real height instead.
+  function reserveSpaceForBanner() {
+    document.body.style.paddingBottom = banner.offsetHeight + 'px';
+  }
+  window.addEventListener('resize', () => {
+    if (banner.classList.contains('s4l-cookie-visible')) reserveSpaceForBanner();
+  });
+
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    banner.classList.add('s4l-cookie-visible');
+    reserveSpaceForBanner();
+  }));
 
   document.getElementById('cookieAccept').addEventListener('click', () => {
     localStorage.setItem('s4l_cookies', 'accepted');
     banner.classList.remove('s4l-cookie-visible');
+    document.body.style.paddingBottom = '';
     setTimeout(() => banner.remove(), 400);
   });
 }

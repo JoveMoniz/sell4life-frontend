@@ -32,9 +32,14 @@ async function loadProfile() {
     if (!res.ok) return;
     const data = await res.json();
     const nameEl = document.getElementById('acct-name');
-    const emailEl = document.getElementById('acct-email');
-    if (nameEl && data.name) nameEl.value = data.name;
-    if (emailEl && data.email) emailEl.placeholder = data.email;
+    const currentEmailEl = document.getElementById('acct-current-email');
+    // Fall back to the saved shipping address's name when the account
+    // itself has none — most guest-checkout accounts have a real name
+    // sitting there already from an order, they just never typed one here.
+    if (nameEl && (data.name || data.defaultShippingAddress?.name)) {
+      nameEl.value = data.name || data.defaultShippingAddress.name;
+    }
+    if (currentEmailEl && data.email) currentEmailEl.value = data.email;
   } catch (_) {}
 }
 
@@ -60,6 +65,15 @@ document.getElementById('save-name').addEventListener('click', async () => {
       setMsg('msg-name', data.error || 'Save failed.', 'error');
     } else {
       setMsg('msg-name', 'Name updated.', 'success');
+      // The header avatar/display-name reads a cached snapshot from login,
+      // not a live fetch — without this, a saved name change never shows
+      // up anywhere else on the site until the next full sign-in.
+      try {
+        const cached = JSON.parse(localStorage.getItem('s4l_user') || '{}');
+        cached.name = name;
+        localStorage.setItem('s4l_user', JSON.stringify(cached));
+        document.dispatchEvent(new Event('userUpdated'));
+      } catch (_) {}
     }
   } catch (_) {
     setMsg('msg-name', 'Network error.', 'error');

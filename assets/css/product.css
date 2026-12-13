@@ -150,6 +150,12 @@ body {
   text-decoration: line-through;
 }
 
+/* Casual sellers: "Bought new for £X" is a plain fact, not a struck-through
+   sale price like the professional/enterprise RRP. */
+.product-compare-price.pd-compare-plain {
+  text-decoration: none;
+}
+
 .pd-obo {
   font-size: 0.9rem;
   font-weight: 600;
@@ -182,9 +188,9 @@ body {
 
 .pd-stock-badge.oos {
   display: inline-block;
-  background: #f3f4f6;
-  color: #6b7280;
-  border: 1px solid #d1d5db;
+  background: #f97316;
+  color: #fff;
+  border: 1px solid #f97316;
 }
 
 /* ── Descriptions ─────────────────────────────────────────── */
@@ -247,6 +253,13 @@ body {
   font-size: 0.82rem;
   color: #0b6b6a;
   font-weight: 600;
+  margin: 4px 0 0;
+}
+
+.pd-ships-from {
+  display: none;
+  font-size: 0.8rem;
+  color: #6b7280;
   margin: 4px 0 0;
 }
 

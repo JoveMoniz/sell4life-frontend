@@ -152,6 +152,42 @@
       if (document.visibilityState === 'hidden') sendExit();
     });
 
+    // "Still here" heartbeat for the admin live-visitors view. Without it
+    // a visitor only counts as active when a page loads, so someone
+    // reading one product page for a few minutes would drop off the list.
+    // Only pings while the tab is visible AND the visitor has interacted
+    // recently — a tab left open in the background, or untouched for
+    // ages, shouldn't count as someone on the site right now. The ping
+    // writes no event server-side, only refreshes the session.
+    const PING_INTERVAL_MS = 30 * 1000;
+    const PING_IDLE_MS = 10 * 60 * 1000;
+    let lastInteraction = Date.now();
+    ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach((evt) => {
+      window.addEventListener(evt, () => { lastInteraction = Date.now(); }, { passive: true, capture: true });
+    });
+
+    function ping() {
+      try {
+        if (document.visibilityState !== 'visible') return;
+        if (Date.now() - lastInteraction > PING_IDLE_MS) return;
+        // Keep the client-side session alive too, so a long read on one
+        // page doesn't get split into a new session on the next click.
+        sessionStorage.setItem('s4l_session_last_active', String(Date.now()));
+        fetch(`${API}/interactions/ping`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, path: location.pathname }),
+          keepalive: true,
+        }).catch(() => {});
+      } catch { /* never throw */ }
+    }
+    if (window.fetch) {
+      setInterval(ping, PING_INTERVAL_MS);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') { lastInteraction = Date.now(); ping(); }
+      });
+    }
+
     // Exposed for later custom-event wiring (product views, add-to-cart,
     // checkout, purchase, search, signup, etc.) — no other change needed
     // in this file when that's built.

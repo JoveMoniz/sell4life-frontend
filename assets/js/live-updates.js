@@ -1,6 +1,6 @@
 let liveInterval;
 
-window.startLiveUpdates = function (callback, delay = 20000) {
+window.startLiveUpdates = function (callback, delay = 45000) {
   if (liveInterval) clearInterval(liveInterval);
 
   liveInterval = setInterval(() => {

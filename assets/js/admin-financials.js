@@ -14,7 +14,7 @@ function authFetch(url, opts = {}) {
 }
 
 function fmt(n) {
-  return '£' + Number(n || 0).toFixed(2);
+  return '£' + Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /* ======================================================
@@ -122,6 +122,16 @@ function renderCards(s) {
       <div class="fin-card-value" style="color:#f59e0b">${fmt(s.totalReserved)}</div>
       <div class="fin-card-sub">10% held · releases at 90 days</div>
     </div>
+    <div class="fin-card">
+      <div class="fin-card-label">Founding Seller Sales</div>
+      <div class="fin-card-value">${s.foundingFreeOrderCount || 0}</div>
+      <div class="fin-card-sub">${fmt(s.foundingFreeGross)} gross · ${s.foundingSellersActiveCount || 0} seller${s.foundingSellersActiveCount === 1 ? '' : 's'} still in free window</div>
+    </div>
+    <div class="fin-card">
+      <div class="fin-card-label">Founding Seller Fee Coverage</div>
+      <div class="fin-card-value">${fmt(s.foundingFreeCommission)}</div>
+      <div class="fin-card-sub">collected from free-window sales to cover Stripe's cut — 0% platform margin on these</div>
+    </div>
   `;
 }
 
@@ -159,13 +169,17 @@ function renderVendorTable(vendors) {
       };
       const tier = v.type || 'casual';
       const tierBadge = `<span style="font-size:10px;background:${tierBg[tier] || '#f3f4f6'};color:${tierColors[tier] || '#6b7280'};padding:1px 6px;border-radius:8px;margin-left:4px;text-transform:capitalize">${tier}</span>`;
+      const fs = v.foundingSeller;
+      const foundingBadge = fs?.enrolled
+        ? `<span style="font-size:10px;background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:8px;margin-left:4px" title="${fs.used}/${fs.limit} free sales used">${fs.active ? `Founding · ${fs.remaining} left` : 'Founding · used up'}</span>`
+        : '';
       const reserveCell =
         v.reservedBalance > 0
           ? `<span style="color:#f59e0b;font-weight:600">${fmt(v.reservedBalance)}</span>`
           : `<span style="color:#9ca3af">${fmt(0)}</span>`;
       return `<tr>
       <td>
-        <strong>${escHtml(v.storeName)}</strong>${vatBadge}${tierBadge}
+        <strong>${escHtml(v.storeName)}</strong>${vatBadge}${tierBadge}${foundingBadge}
         ${v.storeSlug ? `<div style="font-size:11px;color:#9ca3af">@${escHtml(v.storeSlug)}</div>` : ''}
       </td>
       <td style="color:#6b7280;font-size:12px">${escHtml(v.email)}</td>

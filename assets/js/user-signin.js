@@ -45,6 +45,18 @@ if (existingToken && existingUser) {
 const form = document.getElementById('signinForm');
 const msg  = document.getElementById('msg');
 
+// Pre-fill from ?email= — used by the thank-you page's "Sign In" link when
+// a guest checkout matched an existing account, so the buyer doesn't have
+// to retype the email they just used at checkout.
+const _prefillEmail = new URLSearchParams(window.location.search).get('email');
+if (_prefillEmail) {
+  const emailInput = document.getElementById('email');
+  if (emailInput) {
+    emailInput.value = _prefillEmail;
+    document.getElementById('password')?.focus();
+  }
+}
+
 if (form && msg) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -106,38 +106,110 @@ function renderCards(s) {
 }
 
 /* ======================================================
-   TIME-SERIES LINE CHART (visits + page views, SVG)
-   Thin 2px lines, recessive gridlines, crosshair + tooltip.
+   TIME-SERIES BAR CHARTS (visits, page views — separate charts, SVG)
+   Same bar-chart pattern as the vendor/admin Performance charts
+   (assets/js/admin-vendor-performance.js) — kept as its own copy since
+   it's presentation only; the backend bucketing those charts and this
+   page's /timeseries endpoint both rely on IS the shared, single source
+   of truth (see utils/vendorOrderMetrics.js granularityForPeriod/walkBuckets).
 ====================================================== */
-function renderTimeseries(rows) {
-  const svg = document.getElementById('an-timeseries-svg');
+
+// Picks a "nice" gridline step (1/2/5 x a power of 10), same algorithm as
+// the Performance charts, so round axis numbers are consistent sitewide.
+function anNiceStep(maxVal, targetSteps = 4) {
+  if (maxVal <= 0) return 1;
+  const rawStep = maxVal / targetSteps;
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+  return niceNorm * mag;
+}
+
+/* ======================================================
+   DATE LABELS — bucket is 'YYYY-MM' (month), 'YYYY-MM-DD' (day), or
+   'YYYY-MM-DDTHH:00' (hour). Parsed as plain integers (never
+   `new Date(string)`) so a UTC/local timezone shift can't shift the
+   displayed day/hour off by one.
+====================================================== */
+const AN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const AN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function anParseBucket(bucket) {
+  if (bucket.length === 7) {
+    const [y, m] = bucket.split('-').map(Number);
+    return { y, m, d: null, h: null };
+  }
+  if (bucket.length === 10) {
+    const [y, m, d] = bucket.split('-').map(Number);
+    return { y, m, d, h: null };
+  }
+  const [datePart, timePart] = bucket.split('T');
+  const [y, m, d] = datePart.split('-').map(Number);
+  return { y, m, d, h: Number(timePart.slice(0, 2)) };
+}
+
+function anHourLabel(h) {
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}${h < 12 ? 'am' : 'pm'}`;
+}
+
+function anWeekday(y, m, d) {
+  return AN_WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
+function anBucketLabel(bucket) {
+  const { y, m, d, h } = anParseBucket(bucket);
+  if (h != null) return anHourLabel(h);
+  if (d == null) return `${AN_MONTHS[m - 1]} ${y}`;
+  return `${anWeekday(y, m, d)} ${d} ${AN_MONTHS[m - 1]}`;
+}
+
+function anBucketLabelFull(bucket) {
+  const { y, m, d, h } = anParseBucket(bucket);
+  if (h != null) return `${anWeekday(y, m, d)} ${d} ${AN_MONTHS[m - 1]}, ${anHourLabel(h)}`;
+  if (d == null) return `${AN_MONTHS[m - 1]} ${y}`;
+  return `${anWeekday(y, m, d)} ${d} ${AN_MONTHS[m - 1]} ${y}`;
+}
+
+function renderAnBarChart(svgId, rows, key, color, seriesLabel) {
+  const svg = document.getElementById(svgId);
   const wrap = svg?.closest('.an-chart-wrap');
   if (!svg || !wrap) return;
 
-  // Clear previous render (including any tooltip left behind)
   svg.innerHTML = '';
   wrap.querySelectorAll('.an-tooltip').forEach((t) => t.remove());
 
-  if (!rows.length) {
-    svg.innerHTML = `<text x="500" y="110" text-anchor="middle" fill="#9ca3af" font-size="13">No data for this period</text>`;
+  const hasData = rows.some((r) => r[key] > 0);
+  if (!rows.length || !hasData) {
+    svg.innerHTML = `<text x="500" y="100" text-anchor="middle" fill="#9ca3af" font-size="13">No data in this period</text>`;
     return;
   }
 
-  const W = 1000, H = 220, padL = 44, padR = 12, padT = 12, padB = 28;
+  const W = 1000, H = 200, padL = 48, padR = 12, padT = 12, padB = 28;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
+  const n = rows.length;
 
-  const maxVisits = Math.max(1, ...rows.map((r) => Math.max(r.visits, r.pageViews)));
-  const xStep = rows.length > 1 ? plotW / (rows.length - 1) : 0;
-  const xOf = (i) => padL + i * xStep;
-  const yOf = (v) => padT + plotH - (v / maxVisits) * plotH;
+  const rawMax = Math.max(1, ...rows.map((r) => r[key]));
+  // Integer-count data (visits, page views) — round steps, but never a
+  // sub-1 step, which would round two different gridlines to the same
+  // displayed integer.
+  const rawStep = anNiceStep(rawMax, 4);
+  const step = Math.max(1, Math.round(rawStep));
+  const gridLines = Math.max(1, Math.ceil(rawMax / step));
+  const maxVal = step * gridLines;
+  const slot = plotW / n;
+  const barW = Math.max(1, slot * 0.6);
+  const xLeft = (i) => padL + i * slot + (slot - barW) / 2;
+  const xCenter = (i) => padL + i * slot + slot / 2;
+  const yOf = (v) => padT + plotH - (v / maxVal) * plotH;
+  const hOf = (v) => (v / maxVal) * plotH;
 
   const ns = 'http://www.w3.org/2000/svg';
   const g = document.createElementNS(ns, 'g');
 
-  // Gridlines (recessive, hairline) — 4 horizontal steps
-  for (let i = 0; i <= 4; i++) {
-    const y = padT + (plotH / 4) * i;
+  for (let i = 0; i <= gridLines; i++) {
+    const y = padT + (plotH / gridLines) * i;
     const line = document.createElementNS(ns, 'line');
     line.setAttribute('x1', padL); line.setAttribute('x2', W - padR);
     line.setAttribute('y1', y); line.setAttribute('y2', y);
@@ -148,49 +220,48 @@ function renderTimeseries(rows) {
     label.setAttribute('x', padL - 8); label.setAttribute('y', y + 4);
     label.setAttribute('text-anchor', 'end'); label.setAttribute('font-size', '10');
     label.setAttribute('fill', '#898781');
-    label.textContent = Math.round(maxVisits * (1 - i / 4));
+    label.textContent = Math.round(maxVal - step * i).toLocaleString();
     g.appendChild(label);
   }
 
-  // X-axis date labels — thin out if too many points
-  const labelEvery = Math.max(1, Math.ceil(rows.length / 8));
+  // Evenly spaced label indices across [0, n-1] so labels never bunch up
+  // near the end regardless of how n divides by the target label count.
+  const maxLabels = Math.min(8, n);
+  const shownIdx = new Set();
+  if (maxLabels <= 1) {
+    shownIdx.add(0);
+  } else {
+    for (let k = 0; k < maxLabels; k++) {
+      shownIdx.add(Math.round((k * (n - 1)) / (maxLabels - 1)));
+    }
+  }
   rows.forEach((r, i) => {
-    if (i % labelEvery !== 0 && i !== rows.length - 1) return;
+    if (!shownIdx.has(i)) return;
     const label = document.createElementNS(ns, 'text');
-    label.setAttribute('x', xOf(i)); label.setAttribute('y', H - 8);
+    label.setAttribute('x', xCenter(i)); label.setAttribute('y', H - 8);
     label.setAttribute('text-anchor', 'middle'); label.setAttribute('font-size', '10');
     label.setAttribute('fill', '#898781');
-    label.textContent = r.bucket.length > 10 ? r.bucket.slice(5) : r.bucket.slice(11, 16);
+    label.textContent = anBucketLabel(r.bucket);
     g.appendChild(label);
   });
 
-  function pathFor(key) {
-    return rows.map((r, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i)} ${yOf(r[key])}`).join(' ');
-  }
-
-  [{ key: 'pageViews', color: COLORS.pageViews }, { key: 'visits', color: COLORS.visits }].forEach(({ key, color }) => {
-    const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', pathFor(key));
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', color);
-    path.setAttribute('stroke-width', '2');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    g.appendChild(path);
+  const rects = rows.map((r, i) => {
+    const v = r[key];
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', xLeft(i));
+    rect.setAttribute('y', yOf(v));
+    rect.setAttribute('width', barW);
+    rect.setAttribute('height', Math.max(0, hOf(v)));
+    rect.setAttribute('rx', 2);
+    rect.setAttribute('fill', color);
+    g.appendChild(rect);
+    return rect;
   });
 
   svg.appendChild(g);
 
-  // Crosshair + tooltip
-  const crosshair = document.createElementNS(ns, 'line');
-  crosshair.setAttribute('y1', padT); crosshair.setAttribute('y2', H - padB);
-  crosshair.setAttribute('stroke', '#c3c2b7'); crosshair.setAttribute('stroke-width', '1');
-  crosshair.setAttribute('visibility', 'hidden');
-  svg.appendChild(crosshair);
-
   const tooltip = document.createElement('div');
   tooltip.className = 'an-tooltip';
-  tooltip.style.cssText = 'position:absolute;pointer-events:none;background:#0b0b0b;color:#fff;font-size:12px;padding:6px 10px;border-radius:6px;line-height:1.5;display:none;z-index:5;white-space:nowrap;';
   wrap.style.position = 'relative';
   wrap.appendChild(tooltip);
 
@@ -200,31 +271,38 @@ function renderTimeseries(rows) {
   hitLayer.setAttribute('fill', 'transparent');
   svg.appendChild(hitLayer);
 
+  let lastIdx = -1;
   function showAt(clientX) {
     const rect = svg.getBoundingClientRect();
     const relX = ((clientX - rect.left) / rect.width) * W;
-    let idx = Math.round((relX - padL) / (xStep || 1));
-    idx = Math.max(0, Math.min(rows.length - 1, idx));
+    let idx = Math.floor((relX - padL) / slot);
+    idx = Math.max(0, Math.min(n - 1, idx));
+    if (idx !== lastIdx) {
+      if (rects[lastIdx]) rects[lastIdx].setAttribute('opacity', '1');
+      rects[idx].setAttribute('opacity', '0.75');
+      lastIdx = idx;
+    }
     const r = rows[idx];
 
-    crosshair.setAttribute('x1', xOf(idx)); crosshair.setAttribute('x2', xOf(idx));
-    crosshair.setAttribute('visibility', 'visible');
-
     tooltip.style.display = 'block';
-    tooltip.innerHTML =
-      `<div style="opacity:.7">${esc(r.bucket)}</div>` +
-      `<div><strong>${r.visits}</strong> visits</div>` +
-      `<div><strong>${r.pageViews}</strong> page views</div>`;
-    const px = (xOf(idx) / W) * rect.width;
-    tooltip.style.left = `${Math.min(rect.width - 140, Math.max(0, px + 10))}px`;
+    tooltip.innerHTML = `<div style="opacity:.7">${esc(anBucketLabelFull(r.bucket))}</div><div><strong>${r[key].toLocaleString()}</strong> ${esc(seriesLabel)}</div>`;
+    const px = (xCenter(idx) / W) * rect.width;
+    tooltip.style.left = `${Math.min(rect.width - 140, Math.max(0, px - 60))}px`;
     tooltip.style.top = '4px';
   }
 
   hitLayer.addEventListener('pointermove', (e) => showAt(e.clientX));
+  hitLayer.addEventListener('pointerdown', (e) => showAt(e.clientX));
   hitLayer.addEventListener('pointerleave', () => {
-    crosshair.setAttribute('visibility', 'hidden');
+    if (rects[lastIdx]) rects[lastIdx].setAttribute('opacity', '1');
+    lastIdx = -1;
     tooltip.style.display = 'none';
   });
+}
+
+function renderTimeseries(rows) {
+  renderAnBarChart('an-visits-svg', rows, 'visits', COLORS.visits, 'visits');
+  renderAnBarChart('an-pageviews-svg', rows, 'pageViews', COLORS.pageViews, 'page views');
 }
 
 /* ======================================================
@@ -252,7 +330,7 @@ function renderTopProducts(rows) {
   el.innerHTML = rows.map((r) => `
     <tr>
       <td>${esc(r.name)}</td>
-      <td class="an-num">${r.price != null ? `£${r.price.toFixed(2)}` : '—'}</td>
+      <td class="an-num">${r.price != null ? `£${r.price.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}</td>
       <td class="an-num">${r.views.toLocaleString()}</td>
     </tr>`).join('');
 }
@@ -282,7 +360,9 @@ function renderSources(data) {
   if (svg) {
     svg.innerHTML = '';
     if (!total) {
-      svg.innerHTML = `<text x="500" y="70" text-anchor="middle" fill="#9ca3af" font-size="13">No data for this period</text>`;
+      svg.setAttribute('viewBox', '0 0 1000 70');
+      svg.setAttribute('height', 70);
+      svg.innerHTML = `<text x="500" y="38" text-anchor="middle" fill="#9ca3af" font-size="13">No data for this period</text>`;
     } else {
       const ns = 'http://www.w3.org/2000/svg';
       const W = 1000, rowH = 26, gap = 8;
@@ -315,7 +395,9 @@ function renderSources(data) {
         valueLabel.textContent = `${r.visits.toLocaleString()} (${Math.round((r.visits / total) * 100)}%)`;
         svg.appendChild(valueLabel);
       });
-      svg.setAttribute('viewBox', `0 0 1000 ${breakdown.length * (rowH + gap) + 10}`);
+      const totalH = breakdown.length * (rowH + gap) + 10;
+      svg.setAttribute('viewBox', `0 0 1000 ${totalH}`);
+      svg.setAttribute('height', totalH);
     }
   }
 
@@ -467,7 +549,7 @@ function renderFunnel(data) {
    of guessed at from the separate aggregate tables above.
 ====================================================== */
 const STAGE_LABELS = {
-  pageview: 'Page View', product_view: 'Product View', add_to_cart: 'Add to Cart', checkout_start: 'Checkout Started',
+  pageview: 'Page View', product_view: 'Product View', add_to_cart: 'Add to Cart', checkout_start: 'Checkout Started', purchase: 'Purchase',
 };
 let currentSessionsStage = 'add_to_cart';
 let sessionRows = [];
@@ -479,18 +561,34 @@ function furthestStage(events) {
   return best >= 0 ? order[best] : null;
 }
 
-function eventDetailLine(e) {
+// Account pages that require a real login — anyone can request the static
+// HTML shell for these (only the API calls behind them are actually
+// protected), so a signed-out visitor hitting one just gets redirected to
+// sign-in client-side. That still logs as a normal page view, which reads
+// to an admin like "this visitor has a vendor/admin account" unless it's
+// labelled — it isn't one, they just requested the URL.
+const PUBLIC_ACCOUNT_PAGES = new Set([
+  '/account/signin.html', '/account/register.html', '/account/forgot-password.html',
+  '/account/reset-password.html', '/account/verify-email.html',
+]);
+function isGatedAccountPath(path) {
+  return !!path && path.startsWith('/account/') && !PUBLIC_ACCOUNT_PAGES.has(path);
+}
+const GATED_NOTE = ' <span style="color:#b45309;font-weight:600">(not signed in — redirected to sign-in)</span>';
+
+function eventDetailLine(e, loggedIn) {
   const t = new Date(e.timestamp);
   const time = t.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   let extra = '';
   if (e.type === 'checkout_start' && e.metadata) {
-    extra = ` — ${e.metadata.itemCount ?? '?'} item(s), £${Number(e.metadata.subtotal || 0).toFixed(2)}`;
+    extra = ` — ${e.metadata.itemCount ?? '?'} item(s), £${Number(e.metadata.subtotal || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   } else if ((e.type === 'product_view' || e.type === 'add_to_cart') && e.metadata?.name) {
-    extra = ` — ${esc(e.metadata.name)}${e.metadata.price != null ? ` (£${Number(e.metadata.price).toFixed(2)})` : ''}`;
+    extra = ` — ${esc(e.metadata.name)}${e.metadata.price != null ? ` (£${Number(e.metadata.price).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : ''}`;
   } else if (e.type === 'search' && e.metadata?.query) {
     extra = ` — "${esc(e.metadata.query)}"`;
   }
-  return `<div style="padding:3px 0;font-size:12px"><span style="opacity:.6">${time}</span> · <strong>${esc(STAGE_LABELS[e.type] || e.type)}</strong> · ${esc(e.path) || '—'}${extra}</div>`;
+  const gatedNote = (!loggedIn && isGatedAccountPath(e.path)) ? GATED_NOTE : '';
+  return `<div style="padding:3px 0;font-size:12px"><span style="opacity:.6">${time}</span> · <strong>${esc(STAGE_LABELS[e.type] || e.type)}</strong> · ${esc(e.path) || '—'}${extra}${gatedNote}</div>`;
 }
 
 function renderSessions(rows) {
@@ -511,14 +609,14 @@ function renderSessions(rows) {
         <td>${started}</td>
         <td>${esc(s.country) || '—'}</td>
         <td>${esc(s.device)}${s.browser ? ` / ${esc(s.browser)}` : ''}</td>
-        <td>${esc(s.entryPage) || '—'}</td>
+        <td>${esc(s.entryPage) || '—'}${(!s.loggedIn && isGatedAccountPath(s.entryPage)) ? GATED_NOTE : ''}</td>
         <td>${esc(STAGE_LABELS[stage] || '—')}</td>
         <td>${s.purchasedNearby ? '<svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> Yes' : (s.loggedIn ? 'No' : 'Not signed in')}</td>
         <td><button type="button" class="an-session-toggle" data-i="${i}" style="padding:3px 10px;font-size:11px;border:1px solid #d1d5db;border-radius:5px;background:#fff;cursor:pointer">Details</button></td>
       </tr>
       <tr class="an-session-detail" data-i="${i}" hidden>
         <td colspan="7" style="background:#f9fafb">
-          ${s.events.length ? s.events.map(eventDetailLine).join('') : '<span class="an-empty">No events recorded</span>'}
+          ${s.events.length ? s.events.map((e) => eventDetailLine(e, s.loggedIn)).join('') : '<span class="an-empty">No events recorded</span>'}
         </td>
       </tr>`;
   }).join('');
@@ -549,13 +647,130 @@ document.getElementById('an-sessions-stage')?.addEventListener('change', (e) => 
 /* ======================================================
    REALTIME
 ====================================================== */
+const REALTIME_POLL_MS = 10000;
+// No activity for this long (but still inside the server's 3-min active
+// window) = probably reading or just left — shown faded, not removed.
+const LIVE_IDLE_SEC = 75;
+
+function livePageLabel(path, title) {
+  const t = String(title || '')
+    .replace(/\s*[|–—-]\s*Sell4Life\s*$/i, '')
+    .trim();
+  if (!path || path === '/' || path === '/index.html' || /^Sell4Life\s*\|/i.test(title || '')) return 'Home';
+  if (t && !/^Sell4Life$/i.test(t)) return t;
+  return path;
+}
+
+function liveStepLabel(e) {
+  if (e.type === 'product_view' && e.metadata?.name) return e.metadata.name;
+  if (e.type === 'add_to_cart') return `Added to cart${e.metadata?.name ? `: ${e.metadata.name}` : ''}`;
+  if (e.type === 'checkout_start') return 'Started checkout';
+  if (e.type === 'purchase') return 'Purchased';
+  if (e.type === 'search') return `Searched${e.metadata?.query ? `: "${e.metadata.query}"` : ''}`;
+  if (e.type === 'signup') return 'Signed up';
+  return livePageLabel(e.path, e.title);
+}
+
+function liveAgo(ts) {
+  const sec = Math.max(0, Math.round((Date.now() - new Date(ts).getTime()) / 1000));
+  if (sec < 10) return 'just now';
+  if (sec < 60) return `${sec}s ago`;
+  return `${Math.floor(sec / 60)}m ${sec % 60}s ago`;
+}
+
+function liveCurrentLabel(v) {
+  // Product titles are set by JS after the pageview fires, so the
+  // product_view event's name is the reliable label for a product page.
+  const trail = v.trail || [];
+  for (let i = trail.length - 1; i >= 0; i--) {
+    const e = trail[i];
+    if (e.path !== v.currentPath) break;
+    if (e.type === 'product_view' && e.metadata?.name) return e.metadata.name;
+  }
+  return livePageLabel(v.currentPath, v.currentTitle);
+}
+
+function renderLiveVisitors(data) {
+  const countEl = document.getElementById('an-realtime-count');
+  if (countEl) countEl.textContent = `${data.activeVisitors} active visitor${data.activeVisitors === 1 ? '' : 's'} right now`;
+  const updEl = document.getElementById('an-live-updated');
+  if (updEl) updEl.textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+
+  const el = document.getElementById('an-live-visitors');
+  if (!el) return;
+  const rows = data.visitors || [];
+  if (!rows.length) {
+    el.innerHTML = '<tr><td colspan="8" class="an-empty">Nobody on the site right now</td></tr>';
+    return;
+  }
+
+  el.innerHTML = rows.map((v) => {
+    const idle = (Date.now() - new Date(v.lastSeenAt).getTime()) / 1000 > LIVE_IDLE_SEC;
+
+    const who = v.user
+      ? `<div class="an-live-who">${esc(v.user.name || v.user.email)}<span class="an-live-tag acct">Account</span></div>${v.user.name && v.user.email ? `<div class="an-live-sub">${esc(v.user.email)}</div>` : ''}`
+      : `<div class="an-live-who">Guest<span class="an-live-tag ${v.isNewVisitor ? 'new' : 'ret'}">${v.isNewVisitor ? 'New' : 'Returning'}</span></div>`;
+
+    const nowLabel = liveCurrentLabel(v);
+    const gated = (!v.user && isGatedAccountPath(v.currentPath)) ? GATED_NOTE : '';
+    const now = `<div class="an-live-now">${esc(nowLabel)}</div>${nowLabel !== v.currentPath ? `<div class="an-live-sub">${esc(v.currentPath)}</div>` : ''}${gated}`;
+
+    // A product page logs a generic pageview immediately followed by a
+    // named product_view for the same path — show that as one step.
+    const trail = (v.trail || []).filter((e, i, arr) =>
+      !(e.type === 'pageview' && arr[i + 1]?.type === 'product_view' && arr[i + 1].path === e.path));
+    const hidden = Math.max(0, (v.totalSteps || 0) - (v.trail || []).length);
+    const steps = trail.map((e, i) => {
+      const cls = e.type === 'purchase' ? 'buy'
+        : (e.type === 'add_to_cart' || e.type === 'checkout_start') ? 'shop' : '';
+      const current = i === trail.length - 1 ? ' current' : '';
+      const time = new Date(e.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      return `<span class="an-live-step ${cls}${current}" title="${esc(`${time} · ${e.path}`).replace(/"/g, '&quot;')}">${esc(liveStepLabel(e))}</span>`;
+    }).join('<span class="an-live-arrow">→</span>');
+    const journey = `<div class="an-live-trail">${hidden ? `<span class="an-live-sub" style="margin:0">+${hidden} earlier →</span>` : ''}${steps || '<span class="an-empty">—</span>'}</div>`;
+
+    const source = `${esc(SOURCE_LABELS[v.trafficSource] || v.trafficSource || '—')}${
+      v.utmCampaign ? `<div class="an-live-sub">${esc(v.utmCampaign)}${v.utmSource ? ` (${esc(v.utmSource)})` : ''}</div>`
+        : v.referrerDomain ? `<div class="an-live-sub">${esc(v.referrerDomain)}</div>` : ''}`;
+
+    const place = [v.city, v.country].filter(Boolean).join(', ');
+    const device = `${esc(v.device || '—')}${v.browser || v.os ? `<div class="an-live-sub">${esc([v.browser, v.os].filter(Boolean).join(' · '))}</div>` : ''}`;
+
+    return `
+      <tr class="${idle ? 'an-live-idle' : ''}">
+        <td>${who}</td>
+        <td>${now}</td>
+        <td>${journey}</td>
+        <td>${source}</td>
+        <td>${esc(place) || '—'}</td>
+        <td>${device}</td>
+        <td class="an-num">${fmtDuration(v.durationSec)}<div class="an-live-sub">${v.pageViewCount || 0} page${v.pageViewCount === 1 ? '' : 's'}</div></td>
+        <td class="an-num">${liveAgo(v.lastSeenAt)}</td>
+      </tr>`;
+  }).join('');
+}
+
 async function loadRealtime() {
   try {
-    const data = await apiGet('/realtime');
-    const el = document.getElementById('an-realtime-count');
-    if (el) el.textContent = `${data.activeVisitors} active visitor${data.activeVisitors === 1 ? '' : 's'} right now`;
+    renderLiveVisitors(await apiGet('/realtime'));
   } catch { /* non-fatal, next poll retries */ }
 }
+
+// Only poll while the admin is actually looking at the page; refresh
+// immediately on coming back so the list isn't stale.
+function startRealtimePolling() {
+  if (realtimeTimer) return;
+  loadRealtime();
+  realtimeTimer = setInterval(loadRealtime, REALTIME_POLL_MS);
+}
+function stopRealtimePolling() {
+  clearInterval(realtimeTimer);
+  realtimeTimer = null;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') startRealtimePolling();
+  else stopRealtimePolling();
+});
 
 /* ======================================================
    LOAD ALL
@@ -618,9 +833,9 @@ document.addEventListener('click', async (e) => {
     const res = await authFetch(`${API}/admin/analytics/run-rollup`, { method: 'POST' });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Rollup failed');
-    alert(`Rolled up ${data.rolledUp} day(s). Pruned raw data for ${data.prunedDays} day(s) (${data.prunedSessions} sessions, ${data.prunedEvents} events).`);
+    await window.s4lAlert(`Rolled up ${data.rolledUp} day(s). Pruned raw data for ${data.prunedDays} day(s) (${data.prunedSessions} sessions, ${data.prunedEvents} events).`);
   } catch (err) {
-    alert(err.message);
+    await window.s4lAlert(err.message);
   } finally {
     btn.disabled = false;
     btn.textContent = 'Run Rollup Now';
@@ -634,17 +849,17 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('#an-cleanup-test-data');
   if (!btn) return;
-  if (!confirm('Delete known test data (test-page, cors-test, inline-static-test, and their sessions)?')) return;
+  if (!(await window.s4lConfirm('Delete known test data (test-page, cors-test, inline-static-test, and their sessions)?'))) return;
   btn.disabled = true;
   btn.textContent = 'Cleaning…';
   try {
     const res = await authFetch(`${API}/admin/analytics/test-data`, { method: 'DELETE' });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Cleanup failed');
-    alert(`Deleted ${data.eventsDeleted} events and ${data.sessionsDeleted} sessions.`);
+    await window.s4lAlert(`Deleted ${data.eventsDeleted} events and ${data.sessionsDeleted} sessions.`);
     loadAll(currentPeriod);
   } catch (err) {
-    alert(err.message);
+    await window.s4lAlert(err.message);
   } finally {
     btn.disabled = false;
     btn.textContent = 'Clean Test Data';
@@ -655,5 +870,4 @@ document.addEventListener('click', async (e) => {
    INIT
 ====================================================== */
 loadAll(currentPeriod);
-loadRealtime();
-realtimeTimer = setInterval(loadRealtime, 20000);
+startRealtimePolling();

@@ -295,6 +295,15 @@
   flex-direction: column;
 }
 
+/* On touch devices, even "proximity" snap fights a fast flick — mobile
+   browsers re-grab the momentum scroll mid-fling and cut it short after
+   1-2 cards instead of letting it coast like a normal vertical scroll.
+   Snapping is a desktop mouse/trackpad nicety; drop it entirely on touch
+   so swiping here feels exactly like scrolling the rest of the page. */
+@media (hover: none) and (pointer: coarse) {
+  .shop-row-track { scroll-snap-type: none; }
+}
+
 .shop-row-track .sp-card-wrap .sp-card {
   flex: 1;
 }

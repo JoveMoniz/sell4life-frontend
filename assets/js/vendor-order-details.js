@@ -26,7 +26,7 @@ function gbp(value) {
   if (!isInternational) return text;
   const chargeRate   = Number(order.chargeToGbpRate) || 1;
   const chargeSymbol = order.displayCurrencySymbol || '$';
-  const chargeAmount = (gbpAmount * chargeRate).toFixed(2);
+  const chargeAmount = (gbpAmount * chargeRate).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `<span title="Buyer charged ${chargeSymbol}${chargeAmount} ${order.chargeCurrency}" style="cursor:help;border-bottom:1px dotted #9ca3af">${text}</span>`;
 }
 
@@ -38,7 +38,7 @@ function gbpText(value) {
   if (!isInternational) return text;
   const chargeRate   = Number(order.chargeToGbpRate) || 1;
   const chargeSymbol = order.displayCurrencySymbol || '$';
-  const chargeAmount = (gbpAmount * chargeRate).toFixed(2);
+  const chargeAmount = (gbpAmount * chargeRate).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${text} (buyer charged ${chargeSymbol}${chargeAmount} ${order.chargeCurrency})`;
 }
 
@@ -130,7 +130,15 @@ function buildOrderActions(actions, id, vendorPayment) {
 /* ======================================================
    BUILD PER-ITEM HTML
 ====================================================== */
-function buildItemHTML(item, itemActions, id, paymentStatus) {
+const GOODWILL_REFUND_WINDOW_DAYS = 180;
+function isGoodwillRefundWindowOpen(item, orderCreatedAt) {
+  const anchor = item.deliveredAt || orderCreatedAt;
+  if (!anchor) return true;
+  const ageMs = Date.now() - new Date(anchor).getTime();
+  return ageMs <= GOODWILL_REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+}
+
+function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
   const qty      = Number(item.quantity || 1);
   const price    = Number(item.price || 0);
   const reqQty   = Number(item.returnRequestedQuantity || 0);
@@ -264,7 +272,8 @@ function buildItemHTML(item, itemActions, id, paymentStatus) {
   // unrefunded value (e.g. the withheld/underpaid shipping) sitting on it.
   const goodwillEligible = ['paid', 'partially_refunded', 'refunded'].includes(paymentStatus)
     && item.refundStatus !== 'scheduled'
-    && maxGoodwill > 0;
+    && maxGoodwill > 0
+    && isGoodwillRefundWindowOpen(item, orderCreatedAt);
 
   const goodwillHTML = goodwillEligible ? `
     <div style="margin-top:8px">
@@ -274,7 +283,7 @@ function buildItemHTML(item, itemActions, id, paymentStatus) {
       </button>
       <div class="goodwill-form" id="goodwill-form-${item._id}" style="display:none;margin-top:8px;padding:10px;border:1px solid #e5e7eb;border-radius:6px;max-width:320px">
         <label style="display:block;margin-bottom:6px;font-size:0.85rem">
-          Refund amount (max £${maxGoodwill.toFixed(2)}):
+          Refund amount (max £${maxGoodwill.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}):
           <input class="goodwill-amount-inp" type="number" min="0.01" max="${maxGoodwill.toFixed(2)}" step="0.01" value="${maxGoodwill.toFixed(2)}"
             style="display:block;width:100%;margin-top:4px;padding:6px;border:1px solid #d1d5db;border-radius:4px;box-sizing:border-box" />
         </label>
@@ -396,6 +405,25 @@ function buildItemHTML(item, itemActions, id, paymentStatus) {
               style="display:block;margin-top:4px;padding:3px 8px;background:#fff;border:1px solid #92400e;color:#92400e;border-radius:4px;cursor:pointer;font-size:0.72rem">
               Retry CJ cancel
             </button>
+          </div>` : ''}
+        ${item.cjDisputeStatus === 'opened' ? `
+          <div style="margin-top:4px;padding:3px 10px;background:#f0f9f8;border:1px solid #0b6b6a;color:#0b6b6a;border-radius:4px;font-size:0.75rem;font-weight:600;display:inline-block">
+            <svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg> CJ dispute opened for this return — CJ support is reviewing it, no action needed from you right now.
+          </div>` : ''}
+        ${item.cjDisputeStatus === 'failed' ? `
+          <div style="margin-top:4px;padding:3px 10px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;border-radius:4px;font-size:0.75rem;font-weight:600;display:inline-block">
+            <svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg> Couldn't auto-open a CJ dispute for this return (${item.cjDisputeError || 'unknown error'}) —
+            <a href="https://cjdropshipping.com/mine/dropshipping/orderList?orderType=3&childType=1" target="_blank" rel="noopener"
+              style="color:#b91c1c;text-decoration:underline">open one manually in your CJ dashboard</a>
+          </div>` : ''}
+        ${item.cjDisputeStatus === 'resolved' ? `
+          <div style="margin-top:4px;padding:3px 10px;background:${item.cjDisputeOutcome === 'reject' ? '#fef2f2' : '#f0fdf4'};border:1px solid ${item.cjDisputeOutcome === 'reject' ? '#fca5a5' : '#86efac'};color:${item.cjDisputeOutcome === 'reject' ? '#b91c1c' : '#166534'};border-radius:4px;font-size:0.75rem;font-weight:600;display:inline-block">
+            <svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> CJ dispute resolved — ${
+              item.cjDisputeOutcome === 'refund' ? `refunded $${Number(item.cjDisputeRefundAmount || 0).toFixed(2)} to your CJ balance`
+              : item.cjDisputeOutcome === 'reissue' ? 'CJ agreed to reissue a replacement'
+              : item.cjDisputeOutcome === 'reject' ? 'CJ rejected this dispute'
+              : 'see your CJ dashboard for details'
+            }
           </div>` : ''}
         ${badges    ? `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:4px">${badges}</div>` : ''}
         ${qtyDetail ? `<div style="font-size:0.75rem;color:#9ca3af;margin-top:6px">${qtyDetail}</div>` : ''}
@@ -523,6 +551,26 @@ async function loadOrder() {
         </div>`
       : '';
 
+    // Dispute is order-level (Stripe disputes the whole charge, not one
+    // item) so every vendor on this order sees it, same as the proportional
+    // deduction vendorBalance.js already applies if it's lost.
+    const disputeHTML = Array.isArray(order.disputes) && order.disputes.length
+      ? order.disputes.map(d => {
+          const isWon = d.status === 'won';
+          const isLost = d.status === 'lost';
+          const color  = isWon ? '#0b6b6a' : isLost ? '#b91c1c' : '#b45309';
+          const bg     = isWon ? '#f0fafa' : isLost ? '#fef2f2' : '#fffbeb';
+          const border = isWon ? '#0b6b6a' : isLost ? '#fecaca'  : '#f59e0b';
+          const label  = isWon ? 'Dispute won — no impact on your balance'
+            : isLost ? 'Dispute lost — amount deducted from your balance'
+            : 'Dispute open — your share of this order is held pending resolution';
+          return `<div style="margin:-10px 0 14px;padding:8px 12px;background:${bg};border:1px solid ${border};color:${color};border-radius:6px;font-size:0.82rem">
+            <strong>${label}</strong><br>
+            Reason: ${escHtml((d.reason || 'unknown').replace(/_/g, ' '))} · Amount: ${gbp(d.amount)}
+          </div>`;
+        }).join('')
+      : '';
+
     const addr = order.shippingAddress;
     const shippingAddressHTML = addr ? `
       <div class="shipping-address-block" style="margin-bottom:14px;padding:10px 12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;font-size:0.85rem;line-height:1.5">
@@ -548,13 +596,14 @@ async function loadOrder() {
             Refund scheduled for ${new Date(order.refundScheduledAt).toLocaleString()}
             <span id="refund-timer" data-time="${order.refundScheduledAt}"></span>
           </div>` : ''}
+        ${disputeHTML}
         ${statusHistoryHTML}
 
         <div class="order-items">
           ${vendorItems.length === 0
             ? '<p>No items for this vendor</p>'
             : vendorItems.map(item =>
-                buildItemHTML(item, itemActionsMap[String(item._id)] || [], id, paymentStatus)
+                buildItemHTML(item, itemActionsMap[String(item._id)] || [], id, paymentStatus, order.createdAt)
               ).join('')}
         </div>
 
@@ -960,7 +1009,7 @@ document.addEventListener('click', async (e) => {
     const reason = form?.querySelector('.goodwill-reason-inp')?.value.trim();
 
     if (!Number.isFinite(amount) || amount <= 0 || amount > max + 0.001) {
-      showToast(`Enter an amount between £0.01 and £${max.toFixed(2)}`, 'error');
+      showToast(`Enter an amount between £0.01 and £${max.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 'error');
       return;
     }
     if (!reason) {

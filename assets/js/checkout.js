@@ -247,7 +247,7 @@ const stickyTotalEl = document.getElementById('sticky-cta-total');
 // server-side in GBP (see orders/create-payment-intent), this just shows
 // the buyer the same currency they saw on the product page.
 function fmt(n) {
-  return window.s4lFormatPrice ? window.s4lFormatPrice(n) : `£${Number(n || 0).toFixed(2)}`;
+  return window.s4lFormatPrice ? window.s4lFormatPrice(n) : `£${Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 // Set once initPayment() gets the authoritative shipping cost back from

@@ -78,6 +78,12 @@ async function loadReviews() {
     });
     const data = await res.json();
 
+    const countEl = document.getElementById('filterCount');
+    if (countEl) {
+      const n = data.total ?? 0;
+      countEl.textContent = `${n} review${n === 1 ? '' : 's'}`;
+    }
+
     if (!data.reviews?.length) {
       list.innerHTML = '<p style="color:#9ca3af;font-size:14px;text-align:center;padding:24px 0">No reviews found.</p>';
       document.getElementById('arv-pagination').innerHTML = '';

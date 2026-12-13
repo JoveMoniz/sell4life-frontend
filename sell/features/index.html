@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seller Tools &amp; Fees | Sell4Life</title>
+    <meta name="description" content="Every tool included when you sell on Sell4Life — AI listing generation, bulk variants, spreadsheet import, a profit calculator, and transparent per-tier commission and payout rules." />
+    <link rel="canonical" href="https://sell4life.com/sell/features/" />
+    <meta property="og:title" content="Seller Tools &amp; Fees | Sell4Life" />
+    <meta property="og:description" content="Every tool included when you sell on Sell4Life — AI listing generation, bulk variants, spreadsheet import, a profit calculator, and transparent per-tier commission and payout rules." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://sell4life.com/sell/features/" />
+    <meta property="og:site_name" content="Sell4Life" />
+    <meta property="og:image" content="https://sell4life.com/assets/images/hero/favicon.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
+    <link rel="stylesheet" href="/assets/css/layout.css?v=20261118a" />
+    <style>
+      .sf-hero {
+        background: #0b6b6a;
+        color: #fff;
+        text-align: center;
+        padding: 56px 20px 48px;
+      }
+      .sf-hero h1 { font-size: 30px; font-weight: 700; margin: 0 0 10px; }
+      .sf-hero p { font-size: 15px; color: rgba(255,255,255,0.82); max-width: 560px; margin: 0 auto 24px; line-height: 1.6; }
+      .sf-cta-btn {
+        display: inline-block; background: #f28c28; color: #fff; font-size: 15px; font-weight: 700;
+        padding: 12px 28px; border-radius: 8px; text-decoration: none; cursor: pointer; border: none;
+        transition: background 0.2s;
+      }
+      .sf-cta-btn:hover { background: #d97820; }
+      .sf-back-link { display: inline-block; color: rgba(255,255,255,0.75); font-size: 13px; margin-bottom: 16px; text-decoration: none; }
+      .sf-back-link:hover { color: #fff; }
+
+      .sf-nav {
+        display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px;
+        max-width: 900px; margin: 0 auto; padding: 18px 20px; font-size: 13px;
+      }
+      .sf-nav a { color: #0b6b6a; text-decoration: none; font-weight: 600; }
+      .sf-nav a:hover { text-decoration: underline; }
+
+      .sf-section { max-width: 920px; margin: 0 auto; padding: 44px 20px; border-top: 1px solid #e5e7eb; }
+      .sf-section:first-of-type { border-top: none; }
+      .sf-section h2 { font-size: 22px; font-weight: 700; color: #111827; margin: 0 0 8px; }
+      .sf-section > p.sf-lede { font-size: 14px; color: #6b7280; margin: 0 0 28px; max-width: 640px; line-height: 1.6; }
+
+      .sf-feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+      .sf-feature-card { padding: 20px; background: #f9fafb; border-radius: 10px; border: 1px solid #f0f0f0; }
+      .sf-feature-card h3 { font-size: 14.5px; font-weight: 700; color: #111827; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+      .sf-feature-card p { font-size: 13px; color: #6b7280; margin: 0; line-height: 1.6; }
+
+      .sf-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
+      .sf-table th, .sf-table td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+      .sf-table th { background: #f9fafb; font-weight: 700; color: #374151; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+      .sf-table td.sf-num { text-align: right; font-variant-numeric: tabular-nums; }
+      .sf-table tr:last-child td { border-bottom: none; }
+
+      .sf-highlight {
+        background: #f0fdfa; border: 1px solid #ccfbf1; border-radius: 10px;
+        padding: 16px 20px; font-size: 13.5px; color: #0b6b6a; line-height: 1.6; margin: 20px 0 0;
+      }
+
+      .sf-founding-box {
+        background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 20px 22px;
+      }
+      .sf-founding-box h3 { margin: 0 0 6px; font-size: 15px; color: #9a3412; }
+      .sf-founding-box p { margin: 0 0 14px; font-size: 13.5px; color: #78350f; line-height: 1.6; }
+
+      .sf-tier-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 10px; }
+      .sf-tier-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; text-align: center; }
+      .sf-tier-card h4 { margin: 0 0 4px; font-size: 14px; color: #111827; }
+      .sf-tier-card .sf-tier-rate { font-size: 22px; font-weight: 800; color: #0b6b6a; margin: 4px 0; }
+      .sf-tier-card p { font-size: 11.5px; color: #9ca3af; margin: 0; line-height: 1.5; }
+      .sf-tier-spots {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 800;
+        color: #9a3412;
+        background: #fef3c7;
+        border-radius: 999px;
+        padding: 2px 8px;
+        margin-left: 4px;
+        vertical-align: middle;
+      }
+      .sf-tier-spots.sf-tier-full { color: #4b5563; background: #e5e7eb; }
+
+      .sf-bottom-cta { background: #f9fafb; text-align: center; padding: 48px 20px; border-top: 1px solid #e5e7eb; }
+      .sf-bottom-cta h2 { font-size: 22px; font-weight: 700; color: #111827; margin: 0 0 10px; }
+      .sf-bottom-cta p { font-size: 14px; color: #6b7280; margin: 0 0 24px; }
+
+      .founding-seller-badge:not([hidden]) { display: inline-block; }
+      .founding-seller-badge {
+        background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.3); color: #fff;
+        font-size: 13px; font-weight: 600; padding: 6px 16px; border-radius: 20px; margin-bottom: 18px;
+      }
+
+      @media (max-width: 680px) {
+        .sf-feature-grid { grid-template-columns: 1fr; }
+        .sf-tier-grid { grid-template-columns: repeat(2, 1fr); }
+      }
+    </style>
+    <style id="s4l-fouc">html{visibility:hidden}</style>
+  </head>
+  <body class="s4l-loading">
+
+    <!-- Hero -->
+    <div class="sf-hero">
+      <a href="/sell/" class="sf-back-link">← Back to Start Selling</a><br />
+      <span id="founding-seller-badge" class="founding-seller-badge" hidden></span>
+      <h1>Everything included when you sell on Sell4Life</h1>
+      <p>A real look at the tools, automation, and payout rules behind every store — not just the pitch.</p>
+      <button class="sf-cta-btn" data-vendor-start>Apply to Sell →</button>
+    </div>
+
+    <nav class="sf-nav">
+      <a href="#listing">Listing tools</a>
+      <a href="#pricing">Pricing &amp; profit</a>
+      <a href="#running">Running your store</a>
+      <a href="#payouts">Payouts &amp; fees</a>
+      <a href="#founding">Founding Seller Program</a>
+      <a href="#tiers">Seller tiers</a>
+    </nav>
+
+    <main>
+      <!-- LISTING -->
+      <section class="sf-section" id="listing">
+        <h2>List products in minutes, not hours</h2>
+        <p class="sf-lede">Adding stock is usually the slowest part of running an online store. These tools exist to cut that down.</p>
+        <div class="sf-feature-grid">
+          <div class="sf-feature-card">
+            <h3>✦ AI listing generator</h3>
+            <p>Upload your product photos and Sell4Life's AI writes a title and description for you — on a single product, or in bulk across your whole catalogue at once. A built-in filter lets you find and re-run any listing that failed, so nothing silently stays unfinished.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Bulk variant generator</h3>
+            <p>Selling a product in multiple colours or sizes? Type in the attribute values once (e.g. Colour: Red, Blue, Black) and every combination is generated as its own variant row automatically — no manually duplicating rows one by one. For colour variants, choose per-variant whether buyers see a colour swatch or a product photo thumbnail.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Spreadsheet import</h3>
+            <p>Already have a product list in Excel or CSV? Upload it and map your own column names to Sell4Life's fields yourself — including automatic currency conversion if your prices are in USD or EUR.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Image converter</h3>
+            <p>Drop in photos straight from your phone (including iPhone HEIC files) and convert them to web-ready JPG or WebP in bulk, with an adjustable quality setting — no separate photo-editing software needed.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Photos and video, not just photos</h3>
+            <p>Add up to 5 videos alongside your photo gallery on every listing — useful for showing a product actually working, not just a still image.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRICING -->
+      <section class="sf-section" id="pricing">
+        <h2>Price with confidence</h2>
+        <p class="sf-lede">A built-in profit calculator sits right on the Add Product page.</p>
+        <div class="sf-feature-grid">
+          <div class="sf-feature-card">
+            <h3>Live markup calculator</h3>
+            <p>Enter your cost price and shipping cost, set a target markup percentage, and the calculator works out the retail price for you in real time — so you always know your real margin before you publish, not after.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Multi-currency aware</h3>
+            <p>If you're based outside the UK, your dashboard shows figures in your own currency wherever money is involved, converted from the GBP values actually stored and charged.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- RUNNING YOUR STORE -->
+      <section class="sf-section" id="running">
+        <h2>Manage orders and buyers in one place</h2>
+        <p class="sf-lede">Once you're selling, everything stays inside the same dashboard.</p>
+        <div class="sf-feature-grid">
+          <div class="sf-feature-card">
+            <h3>Order management</h3>
+            <p>See every order, mark items as shipped, and handle cancellations and returns directly from your Orders page.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Buyer messages</h3>
+            <p>Buyers can message you about a product or order, and you reply from the same dashboard — no separate inbox or app to check.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Direct seller support</h3>
+            <p>A dedicated "Contact Support" line for sellers, separate from buyer support, so questions about your store, payouts, or orders go straight to the right place.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Store settings, your way</h3>
+            <p>Set your own shipping scope (worldwide, UK-only, UK+EU, or custom), toggle VAT registration, and — for refurbished sellers — record condition grade, tested status, warranty period, serial numbers and refurbishment notes per item.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Automatic supplier sync</h3>
+            <p>Stock levels, prices and shipping costs on sourced items update automatically — no manually checking whether something's gone out of stock. Bulk "Sync from CJ" and "Re-match Category" actions, plus a one-click UK shipping check and a shipping-origin filter, keep your catalogue accurate without touching every listing by hand.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAYOUTS & FEES -->
+      <section class="sf-section" id="payouts">
+        <h2>Get paid, with the rules shown upfront</h2>
+        <p class="sf-lede">One commission, taken automatically when an item sells — no listing fees, no monthly subscription.</p>
+
+        <table class="sf-table">
+          <thead><tr><th>Seller tier</th><th class="sf-num">Commission</th></tr></thead>
+          <tbody>
+            <tr data-tier="casual"><td>Casual <span class="sf-tier-spots" hidden></span></td><td class="sf-num">12%</td></tr>
+            <tr data-tier="refurbished"><td>Refurbished <span class="sf-tier-spots" hidden></span></td><td class="sf-num">10%</td></tr>
+            <tr data-tier="professional"><td>Professional <span class="sf-tier-spots" hidden></span></td><td class="sf-num">8%</td></tr>
+            <tr data-tier="enterprise"><td>Enterprise <span class="sf-tier-spots" hidden></span></td><td class="sf-num">6%</td></tr>
+          </tbody>
+        </table>
+
+        <div class="sf-highlight">
+          <p><strong>How payouts work:</strong> payments are processed securely by Stripe. Rather than releasing every payment to you instantly, a portion is held for 90 days (10%, dropping to 5% once you've sold cleanly for 6 months) specifically to cover any refunds — and the rest becomes available for payout 30 days after the sale. It's the same mechanism described on our <a href="/buyer-protection/">Buyer Protection</a> page, from the seller's side.</p>
+        </div>
+
+        <div class="sf-feature-grid" style="margin-top:18px">
+          <div class="sf-feature-card">
+            <h3>HMRC reporting tracker, built in</h3>
+            <p>UK digital platform reporting rules mean HMRC requires sellers' activity to be reported once they cross 30 transactions or £1,700 gross in a calendar year. Your dashboard tracks your progress toward that threshold automatically, so there are no surprises at year end.</p>
+          </div>
+          <div class="sf-feature-card">
+            <h3>Your own branded storefront</h3>
+            <p>Every store gets its own public page with a custom store name, URL, description, logo and banner image — so buyers recognise and can share your shop, not just individual listings.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOUNDING SELLER -->
+      <section class="sf-section" id="founding">
+        <h2>Founding Seller Program</h2>
+        <p class="sf-lede">A limited number of early seller spots, commission-free for your first sales.</p>
+        <div class="sf-founding-box">
+          <h3>0% commission on your first sales — while spots last</h3>
+          <p>The first 50 sellers to join pay no commission at all on their first sales: 10 sales for Casual and Refurbished sellers, 30 sales for Professional and Enterprise sellers. After that, the standard tier rate above applies. Your spot and rate are locked in the moment you join — they don't change even if the program is later adjusted for new sellers.</p>
+          <button class="sf-cta-btn" data-vendor-start>Claim a Founding Seller spot →</button>
+        </div>
+      </section>
+
+      <!-- TIERS -->
+      <section class="sf-section" id="tiers">
+        <h2>Built for every kind of seller</h2>
+        <p class="sf-lede">Pick the tier that matches how you sell — you're not locked out of lower fees as you grow; a new application at a higher tier is always available.</p>
+        <div class="sf-tier-grid">
+          <div class="sf-tier-card" data-tier="casual">
+            <h4>Casual <span class="sf-tier-spots" hidden></span></h4>
+            <div class="sf-tier-rate">12%</div>
+            <p>Selling a few personal items — instant approval, no review wait.</p>
+          </div>
+          <div class="sf-tier-card" data-tier="refurbished">
+            <h4>Refurbished <span class="sf-tier-spots" hidden></span></h4>
+            <div class="sf-tier-rate">10%</div>
+            <p>Condition grade, warranty period and serial number fields built in.</p>
+          </div>
+          <div class="sf-tier-card" data-tier="professional">
+            <h4>Professional <span class="sf-tier-spots" hidden></span></h4>
+            <div class="sf-tier-rate">8%</div>
+            <p>Unlocks the Tools page — bulk image/spreadsheet converters.</p>
+          </div>
+          <div class="sf-tier-card" data-tier="enterprise">
+            <h4>Enterprise <span class="sf-tier-spots" hidden></span></h4>
+            <div class="sf-tier-rate">6%</div>
+            <p>The lowest commission, for established, high-volume sellers.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom CTA -->
+    <div class="sf-bottom-cta">
+      <h2>Ready to get started?</h2>
+      <p>Apply today — applications are reviewed within 48 hours.</p>
+      <button class="sf-cta-btn" data-vendor-start>Apply to Sell →</button>
+    </div>
+
+    <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/icons.js"></script>
+    <script src="/assets/js/client-info.js"></script>
+    <script>
+      window.__pageScripts = ['/assets/js/vendor-button.js'];
+    </script>
+    <script src="/assets/js/founding-seller-badge.js?v=20261208b"></script>
+  </body>
+</html>

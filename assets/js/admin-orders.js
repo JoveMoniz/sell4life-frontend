@@ -16,6 +16,7 @@ function authFetch(url, opts = {}) {
 let currentPage = 1;
 let currentQuery = '';
 let currentStatus = 'all';
+let currentPeriod = 'all';
 
 let searchInput;
 let searchTimer;
@@ -86,6 +87,7 @@ async function loadOrders(page = 1, q = '', status = 'all') {
   let url = `${API}/admin/orders?page=${page}`;
   if (q) url += `&q=${encodeURIComponent(q)}`;
   if (status !== 'all') url += `&status=${status}`;
+  if (currentPeriod !== 'all') url += `&period=${currentPeriod}`;
 
   const tbody = document.getElementById('ordersTable');
   tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#6b7280">Loading…</td></tr>';
@@ -162,8 +164,8 @@ async function loadOrders(page = 1, q = '', status = 'all') {
 
 <td>${
   order.chargeCurrency && order.chargeCurrency !== 'GBP'
-    ? `${order.displayCurrencySymbol || '$'}${Number(order.chargeAmount || 0).toFixed(2)} ${order.chargeCurrency} <span style="color:#6b7280;font-size:0.85em">(£${Number(order.total || 0).toFixed(2)})</span>`
-    : `£${Number(order.total || 0).toFixed(2)}`
+    ? `${order.displayCurrencySymbol || '$'}${Number(order.chargeAmount || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${order.chargeCurrency} <span style="color:#6b7280;font-size:0.85em">(£${Number(order.total || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>`
+    : `£${Number(order.total || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }</td>
 
 <td>
@@ -190,6 +192,12 @@ async function loadOrders(page = 1, q = '', status = 'all') {
 
     renderPagination(data.page, data.totalPages);
     initGoodwillTimers();
+
+    const countEl = document.getElementById('filterCount');
+    if (countEl) {
+      const n = data.totalOrders ?? 0;
+      countEl.textContent = `${n} order${n === 1 ? '' : 's'}`;
+    }
   } catch (err) {
     if (err.name === 'AbortError') return;
     tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#e53e3e">Failed to load orders.</td></tr>';
@@ -357,11 +365,12 @@ document.getElementById('ordersTable').addEventListener('click', async (e) => {
       ? `<strong>${name}</strong> <strong style="font-family:monospace;font-size:0.72rem;color:#6b7280">${shortVId}</strong>`
       : `<strong style="font-family:monospace;font-size:0.78rem">${shortVId}</strong>`;
     const status = vo.status || 'Pending';
-    const total  = Number(vo.total || 0).toFixed(2);
+    const total  = Number(vo.total || 0);
+    const totalFmt = total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const isIntl = order.chargeCurrency && order.chargeCurrency !== 'GBP';
     const totalHtml = isIntl
-      ? `<span title="Charged ${order.displayCurrencySymbol || '$'}${(total * (Number(order.chargeToGbpRate) || 1)).toFixed(2)} ${order.chargeCurrency}" style="cursor:help;border-bottom:1px dotted #9ca3af">£${total}</span>`
-      : `£${total}`;
+      ? `<span title="Charged ${order.displayCurrencySymbol || '$'}${(total * (Number(order.chargeToGbpRate) || 1)).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${order.chargeCurrency}" style="cursor:help;border-bottom:1px dotted #9ca3af">£${totalFmt}</span>`
+      : `£${totalFmt}`;
     return `
       <div style="display:inline-flex;align-items:center;gap:6px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:4px 10px;font-size:0.78rem;margin:2px 4px 2px 0">
         ${nameHtml}
@@ -481,13 +490,29 @@ async function updateOrderStatus(orderId, status) {
    FILTERS
 ================================= */
 document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.filter-btn');
+  const btn = e.target.closest('.filter-btn[data-status]');
   if (!btn) return;
 
   currentStatus = btn.dataset.status;
   currentPage = 1;
 
-  document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('.filter-btn[data-status]').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  loadOrders(currentPage, currentQuery, currentStatus);
+});
+
+/* =================================
+   PERIOD FILTER
+================================= */
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.filter-btn[data-period]');
+  if (!btn) return;
+
+  currentPeriod = btn.dataset.period;
+  currentPage = 1;
+
+  document.querySelectorAll('.filter-btn[data-period]').forEach((b) => b.classList.remove('active'));
   btn.classList.add('active');
 
   loadOrders(currentPage, currentQuery, currentStatus);

@@ -13,14 +13,15 @@
 
 function fmtVendorMoney(gbpAmount, displayCurrency) {
   const num = Number(gbpAmount || 0);
+  const fmt2 = (v) => v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (displayCurrency && displayCurrency.currency && displayCurrency.currency !== 'GBP') {
     const symbol = displayCurrency.symbol || '$';
     const converted = num * Number(displayCurrency.rate || 1);
     const sign = converted < 0 ? '-' : '';
-    return `${sign}${symbol}${Math.abs(converted).toFixed(2)}`;
+    return `${sign}${symbol}${fmt2(Math.abs(converted))}`;
   }
   const sign = num < 0 ? '-' : '';
-  return `${sign}£${Math.abs(num).toFixed(2)}`;
+  return `${sign}£${fmt2(Math.abs(num))}`;
 }
 
 // Plain numeric conversion, no formatting — for editable fields (Add/Edit

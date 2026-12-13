@@ -11,6 +11,14 @@ function authFetch(url, opts = {}) {
   return fetch(url, { ...opts, credentials: 'include', headers });
 }
 
+const GOODWILL_REFUND_WINDOW_DAYS = 180;
+function isGoodwillRefundWindowOpen(item, orderCreatedAt) {
+  const anchor = item.deliveredAt || orderCreatedAt;
+  if (!anchor) return true;
+  const ageMs = Date.now() - new Date(anchor).getTime();
+  return ageMs <= GOODWILL_REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+}
+
 /* ================================
    GET ORDER ID
 ================================ */
@@ -47,12 +55,12 @@ let currentOrder = null;
 // one conversion, rather than each computing chargeRate/symbol separately.
 function gbp(value) {
   const gbpAmount = Number(value) || 0;
-  const text = '£' + gbpAmount.toFixed(2);
+  const text = '£' + gbpAmount.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const isInternational = currentOrder?.chargeCurrency && currentOrder.chargeCurrency !== 'GBP';
   if (!isInternational) return text;
   const chargeRate   = Number(currentOrder.chargeToGbpRate) || 1;
   const chargeSymbol = currentOrder.displayCurrencySymbol || '$';
-  const chargeAmount = (gbpAmount * chargeRate).toFixed(2);
+  const chargeAmount = (gbpAmount * chargeRate).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `<span title="Charged ${chargeSymbol}${chargeAmount} ${currentOrder.chargeCurrency}" style="cursor:help;border-bottom:1px dotted #9ca3af">${text}</span>`;
 }
 
@@ -61,12 +69,12 @@ function gbp(value) {
 // inline instead since a hover tooltip isn't possible there.
 function gbpText(value) {
   const gbpAmount = Number(value) || 0;
-  const text = '£' + gbpAmount.toFixed(2);
+  const text = '£' + gbpAmount.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const isInternational = currentOrder?.chargeCurrency && currentOrder.chargeCurrency !== 'GBP';
   if (!isInternational) return text;
   const chargeRate   = Number(currentOrder.chargeToGbpRate) || 1;
   const chargeSymbol = currentOrder.displayCurrencySymbol || '$';
-  const chargeAmount = (gbpAmount * chargeRate).toFixed(2);
+  const chargeAmount = (gbpAmount * chargeRate).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${text} (${chargeSymbol}${chargeAmount} ${currentOrder.chargeCurrency})`;
 }
 let _refundTarget = { itemId: null, maxQty: 0, price: 0 };
@@ -625,7 +633,8 @@ async function loadOrder() {
         );
         const goodwillEligible = ['paid', 'partially_refunded', 'refunded'].includes(order.paymentStatus)
           && item.refundStatus !== 'scheduled'
-          && maxGoodwill > 0;
+          && maxGoodwill > 0
+          && isGoodwillRefundWindowOpen(item, order.createdAt);
 
         if (goodwillEligible) {
           actionBtns.push(`
@@ -636,7 +645,7 @@ async function loadOrder() {
               </button>
               <div class="admin-goodwill-form" id="admin-goodwill-form-${item._id}" style="display:none;margin-top:6px;padding:8px;border:1px solid #e5e7eb;border-radius:6px;min-width:220px">
                 <label style="display:block;margin-bottom:4px;font-size:0.75rem">
-                  Amount (max £${maxGoodwill.toFixed(2)}):
+                  Amount (max £${maxGoodwill.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}):
                   <input class="admin-goodwill-amount-inp" type="number" min="0.01" max="${maxGoodwill.toFixed(2)}" step="0.01" value="${maxGoodwill.toFixed(2)}"
                     style="display:block;width:100%;margin-top:2px;padding:4px;border:1px solid #d1d5db;border-radius:4px;box-sizing:border-box;font-size:0.78rem" />
                 </label>
@@ -705,6 +714,35 @@ async function loadOrder() {
                 style="display:block;margin-top:4px;padding:3px 8px;background:#fff;border:1px solid #b91c1c;color:#b91c1c;border-radius:4px;cursor:pointer;font-size:0.72rem">
                 Cancel
               </button>
+            </div>`);
+        }
+
+        if (item.cjDisputeStatus === 'opened') {
+          actionBtns.push(`
+            <div style="margin-top:4px;padding:6px;background:#f0f9f8;border:1px solid #0b6b6a;border-radius:6px;font-size:0.72rem;color:#0b6b6a;min-width:200px">
+              CJ dispute opened for this return — CJ support is reviewing it, no action needed right now.
+            </div>`);
+        }
+
+        if (item.cjDisputeStatus === 'failed') {
+          actionBtns.push(`
+            <div style="margin-top:4px;padding:6px;background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;font-size:0.72rem;color:#b91c1c;min-width:200px">
+              Couldn't auto-open a CJ dispute for this return (${escHtml(item.cjDisputeError || 'unknown error')}) — the vendor needs to open one manually in their CJ dashboard.
+            </div>`);
+        }
+
+        if (item.cjDisputeStatus === 'resolved') {
+          const resolvedBg = item.cjDisputeOutcome === 'reject' ? '#fef2f2' : '#f0fdf4';
+          const resolvedBorder = item.cjDisputeOutcome === 'reject' ? '#fca5a5' : '#86efac';
+          const resolvedColor = item.cjDisputeOutcome === 'reject' ? '#b91c1c' : '#166534';
+          const outcomeText = item.cjDisputeOutcome === 'refund'
+            ? `refunded $${Number(item.cjDisputeRefundAmount || 0).toFixed(2)} to the vendor's CJ balance`
+            : item.cjDisputeOutcome === 'reissue' ? 'CJ agreed to reissue a replacement'
+            : item.cjDisputeOutcome === 'reject' ? 'CJ rejected this dispute'
+            : 'see the vendor\'s CJ dashboard for details';
+          actionBtns.push(`
+            <div style="margin-top:4px;padding:6px;background:${resolvedBg};border:1px solid ${resolvedBorder};border-radius:6px;font-size:0.72rem;color:${resolvedColor};min-width:200px">
+              CJ dispute resolved — ${outcomeText}.
             </div>`);
         }
 
@@ -1416,6 +1454,106 @@ if (cjResendNotifyBtn) {
     } finally {
       cjResendNotifyBtn.disabled    = false;
       cjResendNotifyBtn.textContent = 'Resend Shipped Notification (first item)';
+    }
+  });
+}
+
+const resendConfirmationBtn = document.getElementById('resendConfirmationBtn');
+
+if (resendConfirmationBtn) {
+  resendConfirmationBtn.addEventListener('click', async () => {
+    try {
+      resendConfirmationBtn.disabled    = true;
+      resendConfirmationBtn.textContent = 'Resending...';
+      cjSyncResult.style.display = 'none';
+
+      const res  = await authFetch(`${API_BASE}/admin/orders/${orderId}/resend-confirmation-email`, { method: 'POST' });
+      const data = await res.json();
+
+      cjSyncResult.style.display = 'block';
+      cjSyncResult.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      console.error(err);
+      cjSyncResult.style.display = 'block';
+      cjSyncResult.textContent = 'Request failed: ' + err.message;
+    } finally {
+      resendConfirmationBtn.disabled    = false;
+      resendConfirmationBtn.textContent = 'Resend Order Confirmation Email';
+    }
+  });
+}
+
+const resendCancellationBtn = document.getElementById('resendCancellationBtn');
+
+if (resendCancellationBtn) {
+  resendCancellationBtn.addEventListener('click', async () => {
+    try {
+      resendCancellationBtn.disabled    = true;
+      resendCancellationBtn.textContent = 'Resending...';
+      cjSyncResult.style.display = 'none';
+
+      const res  = await authFetch(`${API_BASE}/admin/orders/${orderId}/resend-cancellation-email`, { method: 'POST' });
+      const data = await res.json();
+
+      cjSyncResult.style.display = 'block';
+      cjSyncResult.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      console.error(err);
+      cjSyncResult.style.display = 'block';
+      cjSyncResult.textContent = 'Request failed: ' + err.message;
+    } finally {
+      resendCancellationBtn.disabled    = false;
+      resendCancellationBtn.textContent = 'Resend Cancellation Email';
+    }
+  });
+}
+
+const resendRefundBtn = document.getElementById('resendRefundBtn');
+
+if (resendRefundBtn) {
+  resendRefundBtn.addEventListener('click', async () => {
+    try {
+      resendRefundBtn.disabled    = true;
+      resendRefundBtn.textContent = 'Resending...';
+      cjSyncResult.style.display = 'none';
+
+      const res  = await authFetch(`${API_BASE}/admin/orders/${orderId}/resend-refund-email`, { method: 'POST' });
+      const data = await res.json();
+
+      cjSyncResult.style.display = 'block';
+      cjSyncResult.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      console.error(err);
+      cjSyncResult.style.display = 'block';
+      cjSyncResult.textContent = 'Request failed: ' + err.message;
+    } finally {
+      resendRefundBtn.disabled    = false;
+      resendRefundBtn.textContent = 'Resend Refund Confirmation Email';
+    }
+  });
+}
+
+const resendDeliveredBtn = document.getElementById('resendDeliveredBtn');
+
+if (resendDeliveredBtn) {
+  resendDeliveredBtn.addEventListener('click', async () => {
+    try {
+      resendDeliveredBtn.disabled    = true;
+      resendDeliveredBtn.textContent = 'Resending...';
+      cjSyncResult.style.display = 'none';
+
+      const res  = await authFetch(`${API_BASE}/admin/orders/${orderId}/resend-delivered-email`, { method: 'POST' });
+      const data = await res.json();
+
+      cjSyncResult.style.display = 'block';
+      cjSyncResult.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      console.error(err);
+      cjSyncResult.style.display = 'block';
+      cjSyncResult.textContent = 'Request failed: ' + err.message;
+    } finally {
+      resendDeliveredBtn.disabled    = false;
+      resendDeliveredBtn.textContent = 'Resend Delivered Notification';
     }
   });
 }

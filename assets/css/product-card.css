@@ -51,6 +51,23 @@
   pointer-events: none;
 }
 .sp-card-coming-soon { opacity: 0.85; }
+.sp-card-oos { opacity: 0.85; }
+
+/* ── Out of Stock badge ─────────────────────────────── */
+.sp-oos-badge {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(249, 115, 22, 0.92);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-align: center;
+  padding: 5px 0;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
 
 .sp-info {
   padding: 11px 14px 14px;
@@ -69,12 +86,16 @@
   text-overflow: ellipsis;
 }
 
-.sp-price-row { display: flex; align-items: center; gap: 7px; }
+.sp-price-row { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 7px; }
 .sp-price     { font-size: 0.95rem; font-weight: 700; color: #0b6b6a; }
-.sp-compare   { font-size: 0.8rem; color: #bbb; text-decoration: line-through; }
+.sp-compare   { font-size: 0.8rem; color: #bbb; text-decoration: line-through; white-space: nowrap; }
+.sp-compare--plain { text-decoration: none; }
 
-.sp-shipping-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.sp-shipping      { font-size: 0.74rem; color: #9ca3af; }
+/* wrap, not clip — on narrow cards the offer badge + shipping text don't
+   both fit on one line; letting shipping drop to its own line reads much
+   better than the parent's overflow:hidden abruptly cutting the text off */
+.sp-shipping-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; margin-top: 2px; }
+.sp-shipping      { font-size: 0.74rem; color: #9ca3af; min-width: 0; }
 
 .sp-offer-badge {
   font-size: 0.72rem;

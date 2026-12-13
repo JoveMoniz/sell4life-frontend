@@ -41,8 +41,16 @@
 }
 .msg-list-item.active .msg-list-chevron { transform: rotate(180deg); color: #0b6b6a; }
 
-/* Collapsible thread slot — empty when closed, so it takes no space */
-.msg-thread-slot:empty { display: none; }
+/* Collapsible thread slot — animates open/closed via a grid-row trick
+   (0fr collapsed, 1fr expanded) instead of popping instantly */
+.msg-thread-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  transition: grid-template-rows 0.45s ease;
+}
+.msg-thread-slot.open { grid-template-rows: 1fr; }
+.msg-thread-slot > .msg-thread { min-height: 0; }
 
 .msg-list-avatar {
   width: 40px; height: 40px; border-radius: 50%;

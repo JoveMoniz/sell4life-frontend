@@ -24,7 +24,7 @@ function setStatus(elId, msg, type) {
 async function loadConfig() {
   const res = await authFetch(`${API}/admin/config/fees`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to load config');
-  const { config } = await res.json();
+  const { config, vendorCountByTier } = await res.json();
 
   $('inp-commission-default').value = pct(config.commissionDefault);
   $('inp-reserve-standard').value   = pct(config.reserveRateStandard);
@@ -35,6 +35,11 @@ async function loadConfig() {
   for (const t of tiers) {
     const v = config.commissionByTier?.[t];
     $(`inp-tier-${t}`).value = v != null ? pct(v) : '';
+    const countEl = $(`tier-vendor-count-${t}`);
+    if (countEl) {
+      const n = vendorCountByTier?.[t] ?? 0;
+      countEl.textContent = `(${n} seller${n === 1 ? '' : 's'})`;
+    }
   }
   return config;
 }
@@ -101,14 +106,22 @@ async function loadFoundingConfig() {
   if (!res.ok) throw new Error('Failed to load founding seller config');
   const { foundingSeller } = await res.json();
 
-  $('inp-founding-cap').value = foundingSeller?.cap ?? '';
   $('inp-founding-rate').value = foundingSeller?.rate != null ? pct(foundingSeller.rate) : '';
+  let totalCap = 0;
+  let totalClaimed = 0;
   for (const t of TIER_LIST) {
     $(`inp-founding-${t}`).value = foundingSeller?.freeSalesByTier?.[t] ?? '';
+    $(`inp-founding-cap-${t}`).value = foundingSeller?.capByTier?.[t] ?? '';
+    const tierCap = foundingSeller?.capByTier?.[t];
+    const tierClaimed = foundingSeller?.claimedByTier?.[t] ?? 0;
+    $(`founding-tier-counter-${t}`).textContent = tierCap != null ? `(${tierClaimed}/${tierCap})` : '(not set)';
+    totalCap += tierCap || 0;
+    totalClaimed += tierClaimed;
   }
-  const cap = foundingSeller?.cap ?? 0;
-  const claimed = foundingSeller?.claimed ?? 0;
-  $('founding-counter').textContent = `${claimed}/${cap} spots claimed`;
+  // Overall Cap is read-only — always the sum of the 4 tier caps, never a
+  // value of its own, so it can never disagree with them.
+  $('inp-founding-cap').value = `${totalCap}`;
+  $('founding-counter').textContent = `${totalClaimed}/${totalCap} spots claimed`;
 }
 
 $('btn-save-founding').addEventListener('click', async () => {
@@ -116,14 +129,23 @@ $('btn-save-founding').addEventListener('click', async () => {
   btn.disabled = true;
   try {
     const freeSalesByTier = {};
+    const capByTier = {};
     for (const t of TIER_LIST) {
       const raw = $(`inp-founding-${t}`).value.trim();
       if (raw !== '') freeSalesByTier[t] = Number(raw);
+
+      // Each tier's seller cap is required under the "no shared pool"
+      // model — there's nothing left for a blank value to fall back on.
+      const rawCap = $(`inp-founding-cap-${t}`).value.trim();
+      if (rawCap === '') {
+        throw new Error(`${t[0].toUpperCase()}${t.slice(1)} seller cap is required`);
+      }
+      capByTier[t] = Number(rawCap);
     }
     const body = {
-      cap: $('inp-founding-cap').value.trim() === '' ? undefined : Number($('inp-founding-cap').value),
       rate: $('inp-founding-rate').value.trim() === '' ? undefined : dec($('inp-founding-rate').value),
       freeSalesByTier,
+      capByTier,
     };
     const res = await authFetch(`${API}/admin/config/founding-seller`, {
       method: 'PUT',
@@ -137,6 +159,10 @@ $('btn-save-founding').addEventListener('click', async () => {
     await loadFoundingConfig();
   } catch (e) {
     setStatus('status-founding', e.message, 'err');
+    // A rejected save must not leave the rejected value sitting in the
+    // field — reload the real saved config so the form always reflects
+    // what's actually stored, not what was last typed.
+    try { await loadFoundingConfig(); } catch (_) { /* keep the original error visible */ }
   } finally {
     btn.disabled = false;
   }

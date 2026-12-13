@@ -1,0 +1,364 @@
+// ======================================================
+// ADMIN PAYOUTS PAGE
+// ======================================================
+
+const API = window.API_BASE;
+let currentStatus = 'all';
+let currentPeriod = 'all';
+let searchTimer = null;
+
+function authFetch(url, opts = {}) {
+  const token = localStorage.getItem('s4l_token');
+  const headers = { ...(opts.headers || {}) };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  return fetch(url, { ...opts, credentials: 'include', headers });
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+let lastPayouts = [];
+
+/* ======================================================
+   LOAD
+====================================================== */
+async function loadPayouts() {
+  const tbody = document.getElementById('py-table-body');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="py-loading">Loading…</td></tr>';
+
+  const q = document.getElementById('py-search')?.value?.trim() || '';
+
+  try {
+    const params = new URLSearchParams({ status: currentStatus, period: currentPeriod });
+    if (q) params.set('q', q);
+    const res = await authFetch(`${API}/admin/vendors/payouts?${params.toString()}`);
+
+    if (res.status === 401 || res.status === 403) {
+      localStorage.setItem('postLoginRedirect', window.location.pathname + window.location.search);
+      window.location.href = '/account/admin/signin.html';
+      return;
+    }
+
+    const data = await res.json();
+    lastPayouts = data.payouts || [];
+    renderTable(lastPayouts);
+
+    const countEl = document.getElementById('filterCount');
+    if (countEl) {
+      const n = lastPayouts.length;
+      countEl.textContent = `${n} payout${n === 1 ? '' : 's'}`;
+    }
+  } catch (err) {
+    console.error('Payouts load error:', err);
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="py-loading">Failed to load data</td></tr>';
+  }
+}
+
+/* ======================================================
+   RENDER
+====================================================== */
+function renderTable(payouts) {
+  const tbody = document.getElementById('py-table-body');
+  if (!tbody) return;
+
+  if (!payouts.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="py-loading">No payouts found</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = payouts.map((p) => {
+    const vendor = p.vendorId || {};
+    const storeName = vendor.storeName || '—';
+    const email = vendor.userId?.email || '—';
+    const estimate = p.payoutEstimate
+      ? ` <span style="color:#6b7280;font-weight:500;font-size:0.85em">(≈ ${escHtml(p.payoutEstimate.symbol || '$')}${Number(p.payoutEstimate.amount || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>`
+      : '';
+
+    const reference = p.reference || p.stripeTransferId || '—';
+    const processedDate = p.status === 'requested' ? '—' : fmtDate(p.paidAt || p.updatedAt);
+
+    const autoTransfer = !!(vendor.stripeAccountId && vendor.payoutEnabled);
+    const transferBadge = p.status === 'requested'
+      ? (autoTransfer
+          ? '<div style="margin-top:3px"><span style="background:#f0fdf4;color:#15803d;padding:1px 7px;border-radius:10px;font-size:0.7rem;font-weight:600">⚡ Auto via Stripe</span></div>'
+          : '<div style="margin-top:3px"><span style="color:#9ca3af;font-size:0.72rem">No Stripe account — pay manually</span></div>')
+      : '';
+
+    const action = p.status === 'requested'
+      ? `<div class="py-actions">
+           <input type="text" class="py-ref-input" placeholder="Bank ref (optional)">
+           <button class="py-btn-paid" data-id="${p._id}" data-action="paid">Mark Paid</button>
+           <button class="py-btn-reject" data-id="${p._id}" data-action="rejected">Reject</button>
+         </div>`
+      : p.status === 'paid'
+        ? `<button class="py-btn-reject" data-id="${p._id}" data-resend="1">Resend email</button>`
+        : '—';
+
+    return `<tr>
+      <td><strong>${escHtml(storeName)}</strong><br><small style="color:#6b7280">${escHtml(email)}</small>${transferBadge}</td>
+      <td class="py-num"><strong>£${Number(p.amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>${estimate}</td>
+      <td><span class="py-status ${escHtml(p.status)}">${escHtml(p.status)}</span></td>
+      <td>${fmtDate(p.requestedAt)}</td>
+      <td>${processedDate}</td>
+      <td>${escHtml(reference)}</td>
+      <td>${action}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ======================================================
+   TAB SWITCHING (status and period are two separate groups,
+   distinguished by which data attribute the button carries)
+====================================================== */
+document.querySelectorAll('.py-tab-btn[data-status]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.py-tab-btn[data-status]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentStatus = btn.dataset.status;
+    loadPayouts();
+  });
+});
+
+document.querySelectorAll('.py-tab-btn[data-period]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.py-tab-btn[data-period]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentPeriod = btn.dataset.period;
+    loadPayouts();
+  });
+});
+
+/* ======================================================
+   SEARCH (debounced)
+====================================================== */
+document.getElementById('py-search')?.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadPayouts, 300);
+});
+
+/* ======================================================
+   RUN PAYOUT WORKER
+====================================================== */
+document.getElementById('btn-run-worker')?.addEventListener('click', async () => {
+  const btn = document.getElementById('btn-run-worker');
+  const msg = document.getElementById('py-worker-msg');
+  btn.disabled = true;
+  msg.textContent = 'Running…';
+  try {
+    const res = await authFetch(`${API}/admin/vendors/payouts/run-worker`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) {
+      msg.textContent = data.error || 'Failed to run worker';
+    } else {
+      msg.textContent = `Checked ${data.checked}, paid ${data.paid}, skipped ${data.skipped}, errors ${data.errors}`;
+      loadPayouts();
+    }
+  } catch (err) {
+    msg.textContent = 'Network error';
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ======================================================
+   APPROVE / REJECT (event delegation)
+====================================================== */
+document.getElementById('py-table-body')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+
+  const id = btn.dataset.id;
+  const action = btn.dataset.action;
+  const row = btn.closest('tr');
+  const ref = row?.querySelector('.py-ref-input')?.value?.trim() || '';
+
+  const label = action === 'paid' ? 'Mark this payout as paid?' : 'Reject this payout request?';
+  if (!await window.showConfirm(label)) return;
+
+  btn.disabled = true;
+  try {
+    const body = { status: action };
+    if (ref) body.reference = ref;
+    const res = await authFetch(`${API}/admin/vendors/payouts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      window.showAlert(data.error || 'Action failed');
+      btn.disabled = false;
+      return;
+    }
+    loadPayouts();
+  } catch (err) {
+    window.showAlert('Network error');
+    btn.disabled = false;
+  }
+});
+
+/* ======================================================
+   RESEND PAYOUT CONFIRMATION EMAIL
+====================================================== */
+document.getElementById('py-table-body')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-resend]');
+  if (!btn) return;
+
+  const id = btn.dataset.id;
+  btn.disabled = true;
+  const original = btn.textContent;
+  btn.textContent = 'Sending…';
+  try {
+    const res = await authFetch(`${API}/admin/vendors/payouts/${id}/resend-email`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      window.showAlert(`Email failed to send: ${data.error || 'unknown error'}`);
+      btn.textContent = original;
+      btn.disabled = false;
+      return;
+    }
+    window.showAlert(`Email sent to ${data.sentTo}`);
+    btn.textContent = original;
+    btn.disabled = false;
+  } catch (err) {
+    window.showAlert('Network error');
+    btn.textContent = original;
+    btn.disabled = false;
+  }
+});
+
+/* ======================================================
+   CSV EXPORT
+====================================================== */
+document.getElementById('btn-export-csv')?.addEventListener('click', () => {
+  if (!lastPayouts.length) {
+    window.showAlert('No data to export.');
+    return;
+  }
+
+  const header = ['Vendor', 'Email', 'Amount (£)', 'Status', 'Requested', 'Processed', 'Reference'];
+  const rows = lastPayouts.map((p) => {
+    const vendor = p.vendorId || {};
+    return [
+      `"${vendor.storeName || ''}"`,
+      vendor.userId?.email || '',
+      Number(p.amount).toFixed(2),
+      p.status,
+      p.requestedAt ? new Date(p.requestedAt).toISOString().slice(0, 10) : '',
+      (p.paidAt || p.updatedAt) ? new Date(p.paidAt || p.updatedAt).toISOString().slice(0, 10) : '',
+      `"${p.reference || p.stripeTransferId || ''}"`,
+    ].join(',');
+  });
+
+  const csv = [header.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `payouts-${currentStatus}-${currentPeriod}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+/* ======================================================
+   MANUAL PAYOUT OVERRIDE (below the £20 minimum)
+====================================================== */
+let manualSelectedVendor = null;
+let manualSearchTimer = null;
+
+document.getElementById('py-manual-toggle')?.addEventListener('click', () => {
+  document.getElementById('py-manual-panel')?.classList.toggle('is-open');
+});
+
+document.getElementById('py-manual-search')?.addEventListener('input', (e) => {
+  clearTimeout(manualSearchTimer);
+  const term = e.target.value.trim();
+  const resultsEl = document.getElementById('py-manual-results');
+  if (!term) {
+    resultsEl.classList.remove('is-open');
+    resultsEl.innerHTML = '';
+    return;
+  }
+  manualSearchTimer = setTimeout(async () => {
+    try {
+      const res = await authFetch(`${API}/admin/vendors?q=${encodeURIComponent(term)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const vendors = (data.vendors || []).slice(0, 8);
+      if (!vendors.length) {
+        resultsEl.innerHTML = '<div class="py-manual-result-item" style="color:#9ca3af">No vendors found</div>';
+        resultsEl.classList.add('is-open');
+        return;
+      }
+      resultsEl.innerHTML = vendors.map(v =>
+        `<div class="py-manual-result-item" data-id="${v._id}" data-name="${escHtml(v.storeName || '')}" data-email="${escHtml(v.userId?.email || '')}">
+          <strong>${escHtml(v.storeName || '—')}</strong>
+          <small>${escHtml(v.userId?.email || '—')}</small>
+        </div>`
+      ).join('');
+      resultsEl.classList.add('is-open');
+    } catch (err) {
+      console.error('Vendor search error:', err);
+    }
+  }, 300);
+});
+
+document.getElementById('py-manual-results')?.addEventListener('click', (e) => {
+  const item = e.target.closest('[data-id]');
+  if (!item) return;
+  manualSelectedVendor = { id: item.dataset.id, name: item.dataset.name, email: item.dataset.email };
+
+  const selectedEl = document.getElementById('py-manual-selected');
+  selectedEl.textContent = `Selected: ${manualSelectedVendor.name} (${manualSelectedVendor.email})`;
+  selectedEl.classList.add('is-open');
+
+  document.getElementById('py-manual-results').classList.remove('is-open');
+  document.getElementById('py-manual-search').value = '';
+  document.getElementById('py-manual-submit').disabled = false;
+});
+
+document.getElementById('py-manual-submit')?.addEventListener('click', async () => {
+  if (!manualSelectedVendor) return;
+  const btn = document.getElementById('py-manual-submit');
+  const msg = document.getElementById('py-manual-msg');
+  const note = document.getElementById('py-manual-note-input')?.value?.trim() || '';
+
+  const confirmed = await window.showConfirm(`Create a manual payout for ${manualSelectedVendor.name}'s full current balance?`);
+  if (!confirmed) return;
+
+  btn.disabled = true;
+  msg.textContent = 'Creating…';
+  try {
+    const res = await authFetch(`${API}/admin/vendors/payouts/manual`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vendorId: manualSelectedVendor.id, note }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      msg.textContent = data.error || 'Failed to create payout';
+      btn.disabled = false;
+      return;
+    }
+    msg.textContent = `Created — £${Number(data.payout.amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} payout request added below.`;
+    manualSelectedVendor = null;
+    document.getElementById('py-manual-selected').classList.remove('is-open');
+    document.getElementById('py-manual-note-input').value = '';
+    btn.disabled = true;
+    // Switch to the Requested tab so the new request is immediately visible
+    document.querySelectorAll('.py-tab-btn[data-status]').forEach(b => b.classList.remove('active'));
+    document.querySelector('.py-tab-btn[data-status="requested"]')?.classList.add('active');
+    currentStatus = 'requested';
+    loadPayouts();
+  } catch (err) {
+    msg.textContent = 'Network error';
+    btn.disabled = false;
+  }
+});
+
+/* ======================================================
+   INIT
+====================================================== */
+loadPayouts();

@@ -9,7 +9,7 @@ const toast = (msg) => window.showToast && window.showToast(msg);
 // cart.js runs globally (mini-cart in the header) so it can't assume
 // currency.js is present.
 function fmt(n) {
-  return window.s4lFormatPrice ? window.s4lFormatPrice(n) : `£${Number(n || 0).toFixed(2)}`;
+  return window.s4lFormatPrice ? window.s4lFormatPrice(n) : `£${Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 (async function () {
