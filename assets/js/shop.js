@@ -173,10 +173,10 @@ if (sortSel) sortSel.addEventListener('change', () => { activeSort = sortSel.val
 
 if (pillsLeftBtn)  pillsLeftBtn.addEventListener('click', () => pillsWrap?.scrollBy({ left: -160, behavior: 'smooth' }));
 if (pillsRightBtn) pillsRightBtn.addEventListener('click', () => pillsWrap?.scrollBy({ left: 160, behavior: 'smooth' }));
-if (pillsWrap) pillsWrap.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  pillsWrap.scrollLeft += e.deltaX || e.deltaY;
-}, { passive: false });
+// No wheel takeover on the pills (or the product rows below): a normal
+// vertical mouse wheel always scrolls the page. Sideways scrolling uses the
+// arrow buttons, a touchpad sideways swipe, Shift+wheel or touch — all
+// handled natively by the browser since the containers are overflow-x:auto.
 
 // ── Sort ───────────────────────────────────────────────────
 function sorted(list) {
@@ -269,17 +269,6 @@ function renderBrowseMode() {
       track.scrollBy({ left: -600, behavior: 'smooth' }));
     row.querySelector('.arrow-right')?.addEventListener('click', () =>
       track.scrollBy({ left: 600, behavior: 'smooth' }));
-
-    // A plain vertical mouse-wheel over the row otherwise just scrolls the
-    // page past it — redirect that into horizontal scroll instead, same
-    // as the category-pills row already does. Only when there's actually
-    // horizontal overflow to use, so a short row that fits on screen
-    // doesn't block normal page scrolling.
-    track.addEventListener('wheel', (e) => {
-      if (track.scrollWidth <= track.clientWidth) return;
-      e.preventDefault();
-      track.scrollLeft += e.deltaX || e.deltaY;
-    }, { passive: false });
   });
 }
 
