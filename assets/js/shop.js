@@ -329,14 +329,21 @@ function setupRowScrollHint(row, track) {
   outer.addEventListener('mouseleave', hide);
   // Still moving over the row restarts the pause timer.
   outer.addEventListener('mousemove', () => { if (!hint.classList.contains('is-visible')) arm(); });
-  // Normal vertical scrolling: hide (never blocks the scroll itself).
-  outer.addEventListener('wheel', hide, { passive: true });
-  window.addEventListener('scroll', hide, { passive: true });
-  // Any sideways scroll of the row = they know how; stop hinting for good.
-  track.addEventListener('scroll', () => {
+  const learned = () => {
     hide();
     try { localStorage.setItem(ROW_HINT_LEARNED_KEY, '1'); } catch { /* ignore */ }
+  };
+  // Any wheel hides the hint (never blocks the scroll itself). A sideways
+  // one — Shift+wheel or a touchpad sideways swipe — means they know how.
+  // Only real user input counts: the track also fires 'scroll' on its own
+  // while the row lays out / snaps, which must not count as "learned".
+  outer.addEventListener('wheel', (e) => {
+    if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) learned();
+    else hide();
   }, { passive: true });
+  outer.querySelectorAll('.shop-row-arrow').forEach((btn) => btn.addEventListener('click', learned));
+  window.addEventListener('scroll', hide, { passive: true });
+  track.addEventListener('scroll', hide, { passive: true });
 }
 
 // ── Filter → render pipeline ───────────────────────────────
