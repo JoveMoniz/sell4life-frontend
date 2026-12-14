@@ -121,3 +121,107 @@
     }
   }, true);
 })();
+
+// ======================================================
+// LOGIN SESSION EXPIRY — log out completely, once, cleanly
+// A login lasts a fixed time (the token's own expiry). When it runs out,
+// or the server rejects it, every trace of the login is removed (local
+// copy + the server's HttpOnly cookie) and, on a signed-in-only page, the
+// visitor is sent to sign in ONCE. Before this, an expired login stayed
+// half-alive in localStorage: the sign-in page saw it and bounced back to
+// the dashboard, the dashboard got 401 and bounced back — an endless
+// flicker — and pages that read a 401 as "no vendor account" sent sellers
+// to Create Your Store.
+// ======================================================
+(function () {
+  try {
+    const AUTH_KEYS = ['s4l_token', 's4l_user', 's4l_isVendor', 's4l_vendorId', 's4l_vendorType', 's4l_vendorStatus'];
+    // Pages anyone may open while signed out — never redirect away from these.
+    const PUBLIC_ACCOUNT_PAGES = [
+      '/account/signin.html', '/account/register.html', '/account/forgot-password.html',
+      '/account/reset-password.html', '/account/verify-email.html', '/account/admin/signin.html',
+    ];
+    // Wrong-password answers from these are not "your login expired".
+    const CREDENTIAL_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/logout'];
+
+    const path = location.pathname;
+    const isProtectedPage = path.startsWith('/account/') && !PUBLIC_ACCOUNT_PAGES.includes(path);
+
+    function tokenExpiry(token) {
+      try {
+        const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(part));
+        return payload.exp ? payload.exp * 1000 : null;
+      } catch { return null; }
+    }
+
+    let expiring = false;
+    window.s4lEndSession = function () {
+      if (expiring) return;
+      expiring = true;
+      AUTH_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } });
+      // The server also keeps the login in an HttpOnly cookie that only it
+      // can delete — without this the old login could keep working.
+      try {
+        realFetch(`${window.API_BASE}/auth/logout`, { method: 'POST', credentials: 'include', keepalive: true }).catch(() => {});
+      } catch { /* ignore */ }
+      if (isProtectedPage) {
+        try {
+          localStorage.setItem('postLoginRedirect', path + location.search);
+          sessionStorage.setItem('s4l_session_expired', '1');
+        } catch { /* ignore */ }
+        location.replace(path.startsWith('/account/admin/') ? '/account/admin/signin.html' : '/account/signin.html');
+      }
+    };
+
+    const realFetch = window.fetch.bind(window);
+
+    // 1) Already expired when the page loads → log out before any page
+    //    script can act on the dead login.
+    const token = localStorage.getItem('s4l_token');
+    const exp = token ? tokenExpiry(token) : null;
+    if (token && exp && Date.now() >= exp) {
+      window.s4lEndSession();
+    } else if (exp) {
+      // 2) Expires while the page is open → log out at that moment.
+      const ms = exp - Date.now();
+      if (ms < 2147483647) setTimeout(() => window.s4lEndSession(), ms + 1000);
+    }
+
+    // 3) The server rejects the login (expired, revoked, user deleted).
+    window.fetch = function (input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      return realFetch(input, init).then((res) => {
+        try {
+          const api = window.API_BASE || '';
+          const isApi = api && url.startsWith(api);
+          const isCredentialCall = CREDENTIAL_ENDPOINTS.some((p) => url.startsWith(api + p));
+          if (res.status === 401 && isApi && !isCredentialCall && localStorage.getItem('s4l_token')) {
+            window.s4lEndSession();
+            // On a signed-in-only page we're already navigating to sign in —
+            // hold the response back so page code can't misread the 401
+            // (e.g. as "no vendor account" → Create Your Store).
+            if (isProtectedPage) return new Promise(() => {});
+          }
+        } catch { /* never break a request */ }
+        return res;
+      });
+    };
+
+    // Tell the visitor why they're on the sign-in page.
+    if (PUBLIC_ACCOUNT_PAGES.includes(path)) {
+      let expired = false;
+      try { expired = sessionStorage.getItem('s4l_session_expired') === '1'; sessionStorage.removeItem('s4l_session_expired'); } catch { /* ignore */ }
+      if (expired) {
+        document.addEventListener('DOMContentLoaded', () => {
+          const form = document.querySelector('form');
+          if (!form) return;
+          const note = document.createElement('div');
+          note.textContent = 'Your session expired — please sign in again.';
+          note.style.cssText = 'background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;margin:0 0 14px;font-size:14px;';
+          form.parentNode.insertBefore(note, form);
+        });
+      }
+    }
+  } catch { /* must never break the page */ }
+})();
