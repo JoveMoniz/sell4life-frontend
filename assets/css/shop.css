@@ -343,34 +343,39 @@
   text-shadow: none;
 }
 
-/* "Shift + scroll" hint — shown by the › arrow after a short pause on a
-   row (desktop mouse only, see setupRowScrollHint in shop.js). Never
-   intercepts the pointer, so the arrow and cards stay clickable. */
+/* "Shift + scroll" hint — appears beside the mouse pointer after a short
+   pause on a product row (desktop only, see setupRowScrollHint in
+   shop.js). Same frosted-white pill look as the sticky bottom bar. Never
+   intercepts the pointer, so cards and arrows stay clickable. */
 .shop-row-hint {
-  position: absolute;
-  right: 52px;
-  top: 50%;
-  transform: translateY(-50%) translateX(6px);
-  z-index: 3;
-  padding: 6px 11px;
-  border-radius: 999px;
-  background: rgba(17, 24, 39, 0.86);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 500;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9000;
+  padding: 7px 13px;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(11, 107, 106, 0.18);
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.13);
+  color: #0b6b6a;
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.18s, transform 0.18s;
+  transform: translateY(4px);
+  transition: opacity 0.16s, transform 0.16s;
 }
-.shop-row-hint.is-visible { opacity: 1; transform: translateY(-50%) translateX(0); }
+.shop-row-hint.is-visible { opacity: 1; transform: translateY(0); }
 .shop-row-hint kbd {
   font: inherit;
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #0b6b6a;
+  color: #fff;
 }
 @media (hover: none), (pointer: coarse) {
   .shop-row-hint { display: none; }

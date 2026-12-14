@@ -275,75 +275,77 @@ function renderBrowseMode() {
 }
 
 // ── "Shift + scroll" hint ──────────────────────────────────
-// Mouse users often don't know Shift+wheel scrolls a row sideways. After
-// resting on a row that has more products off-screen for ~1s without
-// scrolling, show a small label by the › arrow. Gone the moment they
-// scroll normally, leave the row or scroll it. Never shown again on this
-// device once they've scrolled any row sideways (Shift+wheel, arrows,
-// swipe), and at most a few times per visit so it can't nag.
+// Mouse users often don't know Shift+wheel scrolls a row sideways. Every
+// time the pointer rests ~1s on a row that has more products off-screen,
+// a small label appears right beside the pointer (styled like the sticky
+// bar) and follows it while it moves over the row. Gone the moment they
+// scroll, leave the row or scroll it sideways; it comes back on the next
+// pause. Desktop mouse/touchpad only — touch screens swipe natively.
 const ROW_HINT_DELAY_MS = 1000;
-const ROW_HINT_MAX_PER_VISIT = 3;
-const ROW_HINT_LEARNED_KEY = 's4l_rowScrollLearned';
-const ROW_HINT_COUNT_KEY = 's4l_rowHintShown';
+let rowHintEl = null;
+let rowHintPointer = { x: 0, y: 0 };
 
 function rowHintAllowed() {
-  try {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return false;
-    if (localStorage.getItem(ROW_HINT_LEARNED_KEY) === '1') return false;
-    return Number(sessionStorage.getItem(ROW_HINT_COUNT_KEY) || 0) < ROW_HINT_MAX_PER_VISIT;
-  } catch { return false; }
+  try { return window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch { return false; }
+}
+
+function getRowHint() {
+  if (rowHintEl) return rowHintEl;
+  rowHintEl = document.createElement('div');
+  rowHintEl.className = 'shop-row-hint';
+  rowHintEl.setAttribute('aria-hidden', 'true');
+  rowHintEl.innerHTML = '<kbd>Shift</kbd> + scroll to see more →';
+  document.body.appendChild(rowHintEl);
+  return rowHintEl;
+}
+
+// Just below-right of the pointer, kept inside the window.
+function placeRowHint() {
+  const el = getRowHint();
+  const pad = 8;
+  let x = rowHintPointer.x + 16;
+  let y = rowHintPointer.y + 20;
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  if (x + w > window.innerWidth - pad) x = rowHintPointer.x - w - 12;
+  if (y + h > window.innerHeight - pad) y = rowHintPointer.y - h - 12;
+  el.style.left = `${Math.max(pad, x)}px`;
+  el.style.top = `${Math.max(pad, y)}px`;
 }
 
 function setupRowScrollHint(row, track) {
   const outer = row.querySelector('.shop-row-outer');
   if (!outer || !track) return;
 
-  const hint = document.createElement('div');
-  hint.className = 'shop-row-hint';
-  hint.setAttribute('aria-hidden', 'true');
-  hint.innerHTML = '<kbd>Shift</kbd> + scroll to see more →';
-  outer.appendChild(hint);
-
   let timer = null;
-  let shownThisHover = false;
+  let visible = false;
 
   const hide = () => {
     clearTimeout(timer);
     timer = null;
-    hint.classList.remove('is-visible');
+    if (visible) { getRowHint().classList.remove('is-visible'); visible = false; }
   };
   const arm = () => {
     clearTimeout(timer);
-    if (shownThisHover || track.scrollWidth <= track.clientWidth + 4 || !rowHintAllowed()) return;
+    if (track.scrollWidth <= track.clientWidth + 4 || !rowHintAllowed()) return;
     timer = setTimeout(() => {
-      if (!rowHintAllowed()) return;
-      hint.classList.add('is-visible');
-      shownThisHover = true;
-      try {
-        sessionStorage.setItem(ROW_HINT_COUNT_KEY, String(Number(sessionStorage.getItem(ROW_HINT_COUNT_KEY) || 0) + 1));
-      } catch { /* ignore */ }
+      placeRowHint();
+      getRowHint().classList.add('is-visible');
+      visible = true;
     }, ROW_HINT_DELAY_MS);
   };
 
-  outer.addEventListener('mouseenter', () => { shownThisHover = false; arm(); });
+  outer.addEventListener('mouseenter', (e) => { rowHintPointer = { x: e.clientX, y: e.clientY }; arm(); });
   outer.addEventListener('mouseleave', hide);
-  // Still moving over the row restarts the pause timer.
-  outer.addEventListener('mousemove', () => { if (!hint.classList.contains('is-visible')) arm(); });
-  const learned = () => {
-    hide();
-    try { localStorage.setItem(ROW_HINT_LEARNED_KEY, '1'); } catch { /* ignore */ }
-  };
-  // Any wheel hides the hint (never blocks the scroll itself). A sideways
-  // one — Shift+wheel or a touchpad sideways swipe — means they know how.
-  // Only real user input counts: the track also fires 'scroll' on its own
-  // while the row lays out / snaps, which must not count as "learned".
-  outer.addEventListener('wheel', (e) => {
-    if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) learned();
-    else hide();
-  }, { passive: true });
-  outer.querySelectorAll('.shop-row-arrow').forEach((btn) => btn.addEventListener('click', learned));
+  outer.addEventListener('mousemove', (e) => {
+    rowHintPointer = { x: e.clientX, y: e.clientY };
+    if (visible) placeRowHint(); // follow the pointer while shown
+    else arm();                  // still moving → restart the pause timer
+  });
+  // Any wheel/scroll hides it (never blocks the scroll itself).
+  outer.addEventListener('wheel', hide, { passive: true });
   window.addEventListener('scroll', hide, { passive: true });
-  track.addEventListener('scroll', hide, { passive: true });
+  outer.querySelectorAll('.shop-row-arrow').forEach((btn) => btn.addEventListener('click', hide));
 }
 
 // ── Filter → render pipeline ───────────────────────────────
