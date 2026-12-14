@@ -343,6 +343,39 @@
   text-shadow: none;
 }
 
+/* "Shift + scroll" hint — shown by the › arrow after a short pause on a
+   row (desktop mouse only, see setupRowScrollHint in shop.js). Never
+   intercepts the pointer, so the arrow and cards stay clickable. */
+.shop-row-hint {
+  position: absolute;
+  right: 52px;
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+  z-index: 3;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.86);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s, transform 0.18s;
+}
+.shop-row-hint.is-visible { opacity: 1; transform: translateY(-50%) translateX(0); }
+.shop-row-hint kbd {
+  font: inherit;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+@media (hover: none), (pointer: coarse) {
+  .shop-row-hint { display: none; }
+}
+
 /* Skeleton row title */
 .shop-skel-title {
   width: 140px;

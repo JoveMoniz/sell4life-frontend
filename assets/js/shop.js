@@ -269,7 +269,74 @@ function renderBrowseMode() {
       track.scrollBy({ left: -600, behavior: 'smooth' }));
     row.querySelector('.arrow-right')?.addEventListener('click', () =>
       track.scrollBy({ left: 600, behavior: 'smooth' }));
+
+    setupRowScrollHint(row, track);
   });
+}
+
+// ── "Shift + scroll" hint ──────────────────────────────────
+// Mouse users often don't know Shift+wheel scrolls a row sideways. After
+// resting on a row that has more products off-screen for ~1s without
+// scrolling, show a small label by the › arrow. Gone the moment they
+// scroll normally, leave the row or scroll it. Never shown again on this
+// device once they've scrolled any row sideways (Shift+wheel, arrows,
+// swipe), and at most a few times per visit so it can't nag.
+const ROW_HINT_DELAY_MS = 1000;
+const ROW_HINT_MAX_PER_VISIT = 3;
+const ROW_HINT_LEARNED_KEY = 's4l_rowScrollLearned';
+const ROW_HINT_COUNT_KEY = 's4l_rowHintShown';
+
+function rowHintAllowed() {
+  try {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return false;
+    if (localStorage.getItem(ROW_HINT_LEARNED_KEY) === '1') return false;
+    return Number(sessionStorage.getItem(ROW_HINT_COUNT_KEY) || 0) < ROW_HINT_MAX_PER_VISIT;
+  } catch { return false; }
+}
+
+function setupRowScrollHint(row, track) {
+  const outer = row.querySelector('.shop-row-outer');
+  if (!outer || !track) return;
+
+  const hint = document.createElement('div');
+  hint.className = 'shop-row-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.innerHTML = '<kbd>Shift</kbd> + scroll to see more →';
+  outer.appendChild(hint);
+
+  let timer = null;
+  let shownThisHover = false;
+
+  const hide = () => {
+    clearTimeout(timer);
+    timer = null;
+    hint.classList.remove('is-visible');
+  };
+  const arm = () => {
+    clearTimeout(timer);
+    if (shownThisHover || track.scrollWidth <= track.clientWidth + 4 || !rowHintAllowed()) return;
+    timer = setTimeout(() => {
+      if (!rowHintAllowed()) return;
+      hint.classList.add('is-visible');
+      shownThisHover = true;
+      try {
+        sessionStorage.setItem(ROW_HINT_COUNT_KEY, String(Number(sessionStorage.getItem(ROW_HINT_COUNT_KEY) || 0) + 1));
+      } catch { /* ignore */ }
+    }, ROW_HINT_DELAY_MS);
+  };
+
+  outer.addEventListener('mouseenter', () => { shownThisHover = false; arm(); });
+  outer.addEventListener('mouseleave', hide);
+  // Still moving over the row restarts the pause timer.
+  outer.addEventListener('mousemove', () => { if (!hint.classList.contains('is-visible')) arm(); });
+  // Normal vertical scrolling: hide (never blocks the scroll itself).
+  outer.addEventListener('wheel', hide, { passive: true });
+  window.addEventListener('scroll', hide, { passive: true });
+  // Any sideways scroll of the row = they know how; stop hinting for good.
+  track.addEventListener('scroll', () => {
+    hide();
+    try { localStorage.setItem(ROW_HINT_LEARNED_KEY, '1'); } catch { /* ignore */ }
+  }, { passive: true });
 }
 
 // ── Filter → render pipeline ───────────────────────────────
