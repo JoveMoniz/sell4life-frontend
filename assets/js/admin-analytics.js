@@ -794,12 +794,88 @@ document.addEventListener('click', (e) => {
 
 let lastLiveData = null;
 
+function liveRowHtml(v, opts = {}) {
+  const idle = (Date.now() - new Date(v.lastSeenAt).getTime()) / 1000 > LIVE_IDLE_SEC;
+  const who = opts.who || renderLiveWho(v);
+
+  const nowLabel = liveCurrentLabel(v);
+  const gated = (!v.user && isGatedAccountPath(v.currentPath)) ? GATED_NOTE : '';
+  const now = `<div class="an-live-now">${esc(nowLabel)}</div>${nowLabel !== v.currentPath ? `<div class="an-live-sub">${esc(v.currentPath)}</div>` : ''}${gated}`;
+
+  const journey = renderLiveJourney(v);
+
+  const source = `${esc(SOURCE_LABELS[v.trafficSource] || v.trafficSource || '—')}${
+    v.utmCampaign ? `<div class="an-live-sub">${esc(v.utmCampaign)}${v.utmSource ? ` (${esc(v.utmSource)})` : ''}</div>`
+      : v.referrerDomain ? `<div class="an-live-sub">${esc(v.referrerDomain)}</div>` : ''}`;
+
+  const place = [v.city, v.country].filter(Boolean).join(', ');
+  const device = opts.device || `${esc(v.device || '—')}${v.browser || v.os ? `<div class="an-live-sub">${esc([v.browser, v.os].filter(Boolean).join(' · '))}</div>` : ''}`;
+
+  return `
+    <tr class="${idle ? 'an-live-idle' : ''}${v.staff ? ' an-live-staff-row' : ''}${opts.rowClass ? ` ${opts.rowClass}` : ''}">
+      <td>${who}</td>
+      <td>${now}</td>
+      <td>${journey}</td>
+      <td>${source}</td>
+      <td>${esc(place) || '—'}</td>
+      <td>${device}</td>
+      <td class="an-num">${fmtDuration(v.durationSec)}<div class="an-live-sub">${v.pageViewCount || 0} page${v.pageViewCount === 1 ? '' : 's'}</div></td>
+      <td class="an-num">${liveAgo(v.lastSeenAt)}</td>
+    </tr>`;
+}
+
+// Staff are grouped by person (one row per staff account, showing their
+// most recently active device), since we always know who they are.
+// "N devices" expands to one row per device. Customers stay one row per
+// visit — the same person on two devices can't be reliably matched.
+const liveStaffExpanded = new Set();
+
+function staffGroupKey(v) {
+  return v.staff.id || v.staff.email || v.staff.name || v.sessionId;
+}
+
+function deviceLabel(v) {
+  return [v.device, v.browser].filter(Boolean).join(' · ') || 'device';
+}
+
+function renderStaffGroup(group) {
+  const [latest] = group; // visitors arrive newest-activity first
+  if (group.length === 1) return liveRowHtml(latest);
+  const key = staffGroupKey(latest);
+  const open = liveStaffExpanded.has(key);
+  const keyAttr = esc(key).replace(/"/g, '&quot;');
+  const toggle = `<button type="button" class="an-live-more an-live-devices" data-staff="${keyAttr}">${group.length} devices ${open ? '▴' : '▾'}</button>`;
+  const who = renderLiveWho(latest) + `<div style="margin-top:4px">${toggle}</div>`;
+  const devices = `<div>${esc(deviceLabel(latest))}</div><div class="an-live-sub">most recent of ${group.length}</div>`;
+  let html = liveRowHtml(latest, { who, device: devices });
+  if (open) {
+    html += group.map((v) => liveRowHtml(v, {
+      who: `<div class="an-live-sub" style="margin:0">↳ ${esc(deviceLabel(v))}</div>`,
+      rowClass: 'an-live-device-row',
+    })).join('');
+  }
+  return html;
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.an-live-devices');
+  if (!btn) return;
+  const key = btn.dataset.staff;
+  if (liveStaffExpanded.has(key)) liveStaffExpanded.delete(key); else liveStaffExpanded.add(key);
+  if (lastLiveData) renderLiveVisitors(lastLiveData);
+});
+
 function renderLiveVisitors(data) {
   lastLiveData = data;
   const countEl = document.getElementById('an-realtime-count');
   if (countEl) countEl.textContent = `${data.activeVisitors} active visitor${data.activeVisitors === 1 ? '' : 's'} right now`;
   const staffEl = document.getElementById('an-live-staff-count');
-  if (staffEl) staffEl.textContent = data.activeStaff ? `(${data.activeStaff} online)` : '';
+  if (staffEl) {
+    const people = data.activeStaffPeople ?? data.activeStaff;
+    staffEl.textContent = data.activeStaff
+      ? `(${people} ${people === 1 ? 'person' : 'people'}${data.activeStaff !== people ? `, ${data.activeStaff} devices` : ''} online)`
+      : '';
+  }
   const updEl = document.getElementById('an-live-updated');
   if (updEl) updEl.textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
 
@@ -811,35 +887,22 @@ function renderLiveVisitors(data) {
     return;
   }
 
+  // Keep the newest-activity-first order; each staff person appears once,
+  // at the position of their most recently active device.
+  const groups = new Map();
+  rows.forEach((v) => {
+    if (!v.staff) return;
+    const k = staffGroupKey(v);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(v);
+  });
+  const done = new Set();
   el.innerHTML = rows.map((v) => {
-    const idle = (Date.now() - new Date(v.lastSeenAt).getTime()) / 1000 > LIVE_IDLE_SEC;
-
-    const who = renderLiveWho(v);
-
-    const nowLabel = liveCurrentLabel(v);
-    const gated = (!v.user && isGatedAccountPath(v.currentPath)) ? GATED_NOTE : '';
-    const now = `<div class="an-live-now">${esc(nowLabel)}</div>${nowLabel !== v.currentPath ? `<div class="an-live-sub">${esc(v.currentPath)}</div>` : ''}${gated}`;
-
-    const journey = renderLiveJourney(v);
-
-    const source = `${esc(SOURCE_LABELS[v.trafficSource] || v.trafficSource || '—')}${
-      v.utmCampaign ? `<div class="an-live-sub">${esc(v.utmCampaign)}${v.utmSource ? ` (${esc(v.utmSource)})` : ''}</div>`
-        : v.referrerDomain ? `<div class="an-live-sub">${esc(v.referrerDomain)}</div>` : ''}`;
-
-    const place = [v.city, v.country].filter(Boolean).join(', ');
-    const device = `${esc(v.device || '—')}${v.browser || v.os ? `<div class="an-live-sub">${esc([v.browser, v.os].filter(Boolean).join(' · '))}</div>` : ''}`;
-
-    return `
-      <tr class="${idle ? 'an-live-idle' : ''}${v.staff ? ' an-live-staff-row' : ''}">
-        <td>${who}</td>
-        <td>${now}</td>
-        <td>${journey}</td>
-        <td>${source}</td>
-        <td>${esc(place) || '—'}</td>
-        <td>${device}</td>
-        <td class="an-num">${fmtDuration(v.durationSec)}<div class="an-live-sub">${v.pageViewCount || 0} page${v.pageViewCount === 1 ? '' : 's'}</div></td>
-        <td class="an-num">${liveAgo(v.lastSeenAt)}</td>
-      </tr>`;
+    if (!v.staff) return liveRowHtml(v);
+    const k = staffGroupKey(v);
+    if (done.has(k)) return '';
+    done.add(k);
+    return renderStaffGroup(groups.get(k));
   }).join('');
 }
 
