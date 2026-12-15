@@ -220,6 +220,8 @@
       }
       .an-table tr:last-child td { border-bottom: none; }
       .an-table tr:hover td { background: #f9fafb; }
+      #an-sessions > tr:not(.an-session-detail) { cursor: pointer; }
+      #an-sessions > tr.an-session-open > td { background: #eef6f6; }
       .an-num { text-align: right; font-variant-numeric: tabular-nums; }
 
       .an-bar-cell {
@@ -570,7 +572,7 @@
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js?v=20261210c"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-analytics.js?v=20261213a"></script>
+    <script type="module" src="/assets/js/admin-analytics.js?v=20261215a"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
   </body>
 </html>
