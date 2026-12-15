@@ -77,15 +77,40 @@
       return { utm, referrer };
     }
 
+    // Staff device mark: once an ADMIN account (owner or agent) has been
+    // signed in on this browser, everything done here stays out of the
+    // customer analytics — logged out, testing as a buyer, anything —
+    // tagged with that admin so the live view can show who it is. Vendors
+    // are not marked: a seller shopping as a buyer is real customer
+    // activity, so they're staff only while signed in as a vendor.
+    // 'off' = the admin chose "track this device as a customer" on the
+    // analytics page (it then counts only while signed in as admin).
+    const STAFF_DEVICE_KEY = 's4l_staffDevice';
+
     function getUserContext() {
       let userId = null;
       let isInternal = false;
+      let staffUserId = null;
       try {
         const u = JSON.parse(localStorage.getItem('s4l_user') || 'null');
         if (u?.id) userId = u.id;
-        if (u?.role === 'admin' || u?.role === 'vendor') isInternal = true;
+        if (u?.role === 'admin' || u?.role === 'vendor') { isInternal = true; staffUserId = u.id || null; }
+
+        const raw = localStorage.getItem(STAFF_DEVICE_KEY);
+        if (raw !== 'off') {
+          let mark = null;
+          try { mark = raw ? JSON.parse(raw) : null; } catch { mark = null; }
+          if (u?.role === 'admin' && u.id && mark?.userId !== u.id) {
+            mark = { userId: u.id };
+            localStorage.setItem(STAFF_DEVICE_KEY, JSON.stringify(mark));
+          }
+          if (mark?.userId) {
+            isInternal = true;
+            if (!staffUserId) staffUserId = mark.userId;
+          }
+        }
       } catch { /* not logged in / unreadable — treat as anonymous */ }
-      return { userId, isInternal };
+      return { userId, isInternal, staffUserId };
     }
 
     function send(payload) {
@@ -112,16 +137,20 @@
     const visitorId = getVisitorId();
     const { id: sessionId, isNewSession } = getSession();
     const { utm, referrer } = getUtmAndReferrer(isNewSession);
-    const { isInternal } = getUserContext();
+
+    // Who is signed in and whether this is staff — read fresh every time,
+    // not the page-load value (they may have signed in/out since, e.g.
+    // guest checkout logs them in).
+    function currentIdentity() {
+      const { userId, isInternal, staffUserId } = getUserContext();
+      return { userId, isInternal, staffUserId };
+    }
 
     function baseEnvelope(type, extra) {
       return {
         sessionId,
         visitorId,
-        // Read fresh, not the page-load value — the visitor may have
-        // signed in or out since (e.g. guest checkout logs them in).
-        userId: getUserContext().userId,
-        isInternal,
+        ...currentIdentity(),
         type,
         path: location.pathname,
         title: document.title,
@@ -178,7 +207,7 @@
         fetch(`${API}/interactions/ping`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId, path: location.pathname, userId: getUserContext().userId }),
+          body: JSON.stringify({ sessionId, path: location.pathname, ...currentIdentity() }),
           keepalive: true,
         }).catch(() => {});
       } catch { /* never throw */ }

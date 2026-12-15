@@ -705,6 +705,19 @@ function renderLiveWho(v) {
       : `<span class="an-live-tag new" style="margin-left:0">At payment</span> ${fmtMoney(v.order.total)}`}</div>`
     : '';
 
+  if (v.staff) {
+    const s = v.staff;
+    const tag = s.kind === 'owner' ? '<span class="an-live-tag owner">Owner</span>'
+      : s.kind === 'admin' ? '<span class="an-live-tag staff">Admin</span>'
+        : s.kind === 'vendor' ? '<span class="an-live-tag staff">Vendor</span>'
+          : '<span class="an-live-tag staff">Staff</span>';
+    const label = s.kind === 'vendor' && s.storeName ? s.storeName : (s.name || s.email || 'Staff');
+    const loggedOut = !v.user ? '<div class="an-live-sub">Staff device · signed out</div>' : '';
+    return `<div class="an-live-who">${esc(label)}${tag}</div>`
+      + (s.email && s.email !== label ? `<div class="an-live-sub">${esc(s.email)}</div>` : '')
+      + loggedOut;
+  }
+
   if (v.user) {
     const tag = v.user.guestAccount
       ? '<span class="an-live-tag new">Guest checkout</span>'
@@ -785,6 +798,8 @@ function renderLiveVisitors(data) {
   lastLiveData = data;
   const countEl = document.getElementById('an-realtime-count');
   if (countEl) countEl.textContent = `${data.activeVisitors} active visitor${data.activeVisitors === 1 ? '' : 's'} right now`;
+  const staffEl = document.getElementById('an-live-staff-count');
+  if (staffEl) staffEl.textContent = data.activeStaff ? `(${data.activeStaff} online)` : '';
   const updEl = document.getElementById('an-live-updated');
   if (updEl) updEl.textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
 
@@ -815,7 +830,7 @@ function renderLiveVisitors(data) {
     const device = `${esc(v.device || '—')}${v.browser || v.os ? `<div class="an-live-sub">${esc([v.browser, v.os].filter(Boolean).join(' · '))}</div>` : ''}`;
 
     return `
-      <tr class="${idle ? 'an-live-idle' : ''}">
+      <tr class="${idle ? 'an-live-idle' : ''}${v.staff ? ' an-live-staff-row' : ''}">
         <td>${who}</td>
         <td>${now}</td>
         <td>${journey}</td>
@@ -828,9 +843,55 @@ function renderLiveVisitors(data) {
   }).join('');
 }
 
+// "Show staff" — remembered on this browser.
+const LIVE_STAFF_PREF_KEY = 's4l_liveShowStaff';
+let liveShowStaff = false;
+try { liveShowStaff = localStorage.getItem(LIVE_STAFF_PREF_KEY) === '1'; } catch { /* ignore */ }
+const liveStaffBox = document.getElementById('an-live-show-staff');
+if (liveStaffBox) {
+  liveStaffBox.checked = liveShowStaff;
+  liveStaffBox.addEventListener('change', () => {
+    liveShowStaff = liveStaffBox.checked;
+    try { localStorage.setItem(LIVE_STAFF_PREF_KEY, liveShowStaff ? '1' : '0'); } catch { /* ignore */ }
+    loadRealtime();
+  });
+}
+
+// "This device" switch. client-info.js marks a browser as a staff device
+// once an admin signs in on it (s4l_staffDevice), so everything done here
+// — even signed out — stays out of customer analytics. 'off' lets the
+// admin deliberately test as a customer when signed out.
+const STAFF_DEVICE_KEY = 's4l_staffDevice';
+function renderDeviceSwitch() {
+  const status = document.getElementById('an-live-device-status');
+  const btn = document.getElementById('an-live-device-toggle');
+  if (!status || !btn) return;
+  let off = false;
+  try { off = localStorage.getItem(STAFF_DEVICE_KEY) === 'off'; } catch { /* ignore */ }
+  status.textContent = off
+    ? 'This device: counted as a customer when you are signed out'
+    : 'This device: never counted as a customer (staff device)';
+  btn.textContent = off ? "Don't track this device" : 'Track as a customer when signed out';
+}
+document.getElementById('an-live-device-toggle')?.addEventListener('click', () => {
+  try {
+    const off = localStorage.getItem(STAFF_DEVICE_KEY) === 'off';
+    if (off) {
+      // Re-mark with the signed-in admin's id.
+      const u = JSON.parse(localStorage.getItem('s4l_user') || 'null');
+      if (u?.id) localStorage.setItem(STAFF_DEVICE_KEY, JSON.stringify({ userId: u.id }));
+      else localStorage.removeItem(STAFF_DEVICE_KEY);
+    } else {
+      localStorage.setItem(STAFF_DEVICE_KEY, 'off');
+    }
+  } catch { /* ignore */ }
+  renderDeviceSwitch();
+});
+renderDeviceSwitch();
+
 async function loadRealtime() {
   try {
-    renderLiveVisitors(await apiGet('/realtime'));
+    renderLiveVisitors(await apiGet('/realtime', null, liveShowStaff ? { includeStaff: '1' } : {}));
   } catch { /* non-fatal, next poll retries */ }
 }
 

@@ -97,6 +97,15 @@
       }
       .an-live-more:hover { border-color: #0b6b6a; color: #0b6b6a; }
       .an-live-idle td { opacity: .55; }
+      .an-live-controls {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 8px 16px; margin: 0 0 10px; font-size: 13px;
+      }
+      .an-live-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: #374151; }
+      .an-live-device { display: inline-flex; align-items: center; gap: 8px; color: #4b5563; }
+      .an-live-tag.owner { background: #0b6b6a; color: #fff; }
+      .an-live-tag.staff { background: #ede9fe; color: #5b21b6; }
+      .an-live-staff-row td { background: #faf8ff; }
       @keyframes an-pulse {
         0%   { box-shadow: 0 0 0 0 rgba(21,128,61,.5); }
         70%  { box-shadow: 0 0 0 6px rgba(21,128,61,0); }
@@ -346,7 +355,14 @@
 
       <!-- LIVE VISITORS -->
       <div class="an-section-title">Live Visitors</div>
-      <p class="an-card-sub" style="margin:-4px 0 10px">Everyone on the site in the last 3 minutes, newest activity first. Refreshes every 10 seconds. Admin/vendor accounts and bots are excluded.</p>
+      <p class="an-card-sub" style="margin:-4px 0 10px">Everyone on the site in the last 3 minutes, newest activity first. Refreshes every 10 seconds. Staff (you, admins, vendors signed in as vendors) and bots are left out unless you tick "Show staff".</p>
+      <div class="an-live-controls">
+        <label class="an-live-check"><input type="checkbox" id="an-live-show-staff" /> Show staff <span id="an-live-staff-count" class="an-live-sub" style="display:inline;margin:0"></span></label>
+        <span class="an-live-device">
+          <span id="an-live-device-status">This device: …</span>
+          <button type="button" id="an-live-device-toggle" class="an-live-more">…</button>
+        </span>
+      </div>
       <div class="an-table-wrap">
         <table class="an-table an-live-table">
           <thead><tr><th>Visitor</th><th>Now viewing</th><th>Journey this visit</th><th>Source</th><th>Location</th><th>Device</th><th class="an-num">On site</th><th class="an-num">Last active</th></tr></thead>
