@@ -221,8 +221,8 @@ function buildVendorGroup(vo, groupItems) {
     : '';
 
   return `
-    <div style="border:1px solid #e5e7eb;border-radius:8px;margin-bottom:16px;overflow:hidden">
-      <div style="background:#f9fafb;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid #e5e7eb">
+    <div style="border:1px solid #e5e7eb;border-radius:8px;margin-bottom:16px">
+      <div style="background:#f9fafb;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid #e5e7eb;border-radius:8px 8px 0 0">
         <strong style="font-size:0.88rem">${escHtml(vo.vendorStoreName || 'Seller')}</strong>
         ${window.s4lStatusBadge ? window.s4lStatusBadge(vo.status) : (vo.status || '')}
         ${tracking}
