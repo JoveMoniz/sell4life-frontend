@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <title>Performance | Sell4Life Vendor</title>
+    <link rel="stylesheet" href="/assets/css/layout.css?v=20261118a" />
+    <link rel="stylesheet" href="/assets/css/vendor.css?v=20261213a" />
+    <style>
+      .vperf-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 14px;
+        padding: 10px 0 10px;
+      }
+      .vperf-card {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 16px 18px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.05);
+      }
+      .vperf-card-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #6b7280;
+        margin-bottom: 6px;
+      }
+      .vperf-card-value {
+        font-size: 1.45rem;
+        font-weight: 700;
+        color: #111827;
+        line-height: 1.1;
+      }
+      .vperf-card-sub {
+        font-size: 11px;
+        color: #9ca3af;
+        margin-top: 3px;
+      }
+      .vperf-section-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #374151;
+        margin: 22px 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .vperf-chart-wrap {
+        background: #fcfcfb;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 16px;
+        position: relative;
+      }
+      .vperf-tooltip {
+        position: absolute;
+        pointer-events: none;
+        background: #0b0b0b;
+        color: #fff;
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        line-height: 1.5;
+        display: none;
+        z-index: 5;
+        white-space: nowrap;
+      }
+      .vperf-table-wrap { overflow-x: auto; }
+      .vperf-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .vperf-table th {
+        text-align: left;
+        padding: 8px 10px;
+        background: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #6b7280;
+        white-space: nowrap;
+      }
+      .vperf-table td {
+        padding: 9px 10px;
+        border-bottom: 1px solid #f3f4f6;
+        vertical-align: middle;
+      }
+      .vperf-table tr:last-child td { border-bottom: none; }
+      .vperf-num { text-align: right; font-variant-numeric: tabular-nums; }
+      .vperf-empty { color: #9ca3af; text-align: center; padding: 18px; font-size: 13px; }
+    </style>
+    <style id="s4l-fouc">html{visibility:hidden}</style>
+  </head>
+  <body class="s4l-loading">
+    <div class="vendor-layout">
+      <div id="vendor-sidebar"></div>
+      <main class="vendor-main">
+        <div class="vendor-container">
+          <a href="/account/vendor/dashboard.html" class="vendor-back-link"> ← Back to dashboard</a>
+          <h1 class="vendor-title">Performance</h1>
+
+          <div class="period-filter">
+            <button type="button" class="period-btn" data-period="week">This Week</button>
+            <button type="button" class="period-btn active" data-period="month">This Month</button>
+            <button type="button" class="period-btn" data-period="quarter">This Quarter</button>
+            <button type="button" class="period-btn" data-period="year">This Year</button>
+            <button type="button" class="period-btn" data-period="all">All Time</button>
+          </div>
+
+          <div class="vperf-cards">
+            <div class="vperf-card">
+              <div class="vperf-card-label">Orders</div>
+              <div class="vperf-card-value" id="vperf-total-orders">0</div>
+            </div>
+            <div class="vperf-card">
+              <div class="vperf-card-label">Units Sold</div>
+              <div class="vperf-card-value" id="vperf-total-units">0</div>
+            </div>
+            <div class="vperf-card">
+              <div class="vperf-card-label">Gross Revenue</div>
+              <div class="vperf-card-value" id="vperf-total-revenue">£0.00</div>
+            </div>
+            <div class="vperf-card">
+              <div class="vperf-card-label">Net Revenue</div>
+              <div class="vperf-card-value" id="vperf-total-net">£0.00</div>
+              <div class="vperf-card-sub" id="vperf-net-note">Gross revenue minus refunded and cancelled amounts. Commission is deducted below.</div>
+            </div>
+            <div class="vperf-card" id="vperf-commission-card" style="display:none">
+              <div class="vperf-card-label">Platform Commission</div>
+              <div class="vperf-card-value" id="vperf-total-commission">£0.00</div>
+              <div class="vperf-card-sub" id="vperf-commission-note"></div>
+            </div>
+            <div class="vperf-card" id="vperf-earnings-card" style="display:none">
+              <div class="vperf-card-label">Your Earnings</div>
+              <div class="vperf-card-value" id="vperf-total-earnings">£0.00</div>
+              <div class="vperf-card-sub">Net revenue minus platform commission.</div>
+            </div>
+          </div>
+
+          <div class="vperf-section-title">Orders Over Time</div>
+          <div class="vperf-chart-wrap">
+            <svg id="vperf-orders-svg" width="100%" height="200" viewBox="0 0 1000 200" preserveAspectRatio="none" style="overflow:visible"></svg>
+          </div>
+
+          <div class="vperf-section-title">Gross Revenue Over Time</div>
+          <div class="vperf-chart-wrap">
+            <svg id="vperf-revenue-svg" width="100%" height="200" viewBox="0 0 1000 200" preserveAspectRatio="none" style="overflow:visible"></svg>
+          </div>
+
+          <div class="vperf-section-title">Top Products</div>
+          <div class="vperf-chart-wrap">
+            <div class="vperf-table-wrap">
+              <table class="vperf-table">
+                <thead>
+                  <tr><th>Product</th><th class="vperf-num">Units Sold</th><th class="vperf-num">Revenue</th></tr>
+                </thead>
+                <tbody id="vperf-top-products">
+                  <tr><td colspan="3" class="vperf-empty">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/icons.js"></script>
+    <script src="/assets/js/client-info.js"></script>
+    <script src="/assets/js/vendor-guard.js"></script>
+    <script src="/assets/js/vendor-currency-display.js?v=20261208a"></script>
+    <script src="/assets/js/layout.js?v=20261210c"></script>
+    <script>
+      window.__pageScripts = ['/assets/js/vendor-performance.js'];
+    </script>
+  </body>
+</html>

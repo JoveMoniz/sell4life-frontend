@@ -24,7 +24,7 @@ function setStatus(elId, msg, type) {
 async function loadConfig() {
   const res = await authFetch(`${API}/admin/config/fees`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to load config');
-  const { config } = await res.json();
+  const { config, vendorCountByTier } = await res.json();
 
   $('inp-commission-default').value = pct(config.commissionDefault);
   $('inp-reserve-standard').value   = pct(config.reserveRateStandard);
@@ -35,6 +35,11 @@ async function loadConfig() {
   for (const t of tiers) {
     const v = config.commissionByTier?.[t];
     $(`inp-tier-${t}`).value = v != null ? pct(v) : '';
+    const countEl = $(`tier-vendor-count-${t}`);
+    if (countEl) {
+      const n = vendorCountByTier?.[t] ?? 0;
+      countEl.textContent = `(${n} seller${n === 1 ? '' : 's'})`;
+    }
   }
   return config;
 }
@@ -93,6 +98,76 @@ $('btn-save-tiers').addEventListener('click', async () => {
   }
 });
 
+/* ── Founding Seller program ── */
+const TIER_LIST = ['casual', 'refurbished', 'professional', 'enterprise'];
+
+async function loadFoundingConfig() {
+  const res = await authFetch(`${API}/admin/config/founding-seller`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to load founding seller config');
+  const { foundingSeller } = await res.json();
+
+  $('inp-founding-rate').value = foundingSeller?.rate != null ? pct(foundingSeller.rate) : '';
+  let totalCap = 0;
+  let totalClaimed = 0;
+  for (const t of TIER_LIST) {
+    $(`inp-founding-${t}`).value = foundingSeller?.freeSalesByTier?.[t] ?? '';
+    $(`inp-founding-cap-${t}`).value = foundingSeller?.capByTier?.[t] ?? '';
+    const tierCap = foundingSeller?.capByTier?.[t];
+    const tierClaimed = foundingSeller?.claimedByTier?.[t] ?? 0;
+    $(`founding-tier-counter-${t}`).textContent = tierCap != null ? `(${tierClaimed}/${tierCap})` : '(not set)';
+    totalCap += tierCap || 0;
+    totalClaimed += tierClaimed;
+  }
+  // Overall Cap is read-only — always the sum of the 4 tier caps, never a
+  // value of its own, so it can never disagree with them.
+  $('inp-founding-cap').value = `${totalCap}`;
+  $('founding-counter').textContent = `${totalClaimed}/${totalCap} spots claimed`;
+}
+
+$('btn-save-founding').addEventListener('click', async () => {
+  const btn = $('btn-save-founding');
+  btn.disabled = true;
+  try {
+    const freeSalesByTier = {};
+    const capByTier = {};
+    for (const t of TIER_LIST) {
+      const raw = $(`inp-founding-${t}`).value.trim();
+      if (raw !== '') freeSalesByTier[t] = Number(raw);
+
+      // Each tier's seller cap is required under the "no shared pool"
+      // model — there's nothing left for a blank value to fall back on.
+      const rawCap = $(`inp-founding-cap-${t}`).value.trim();
+      if (rawCap === '') {
+        throw new Error(`${t[0].toUpperCase()}${t.slice(1)} seller cap is required`);
+      }
+      capByTier[t] = Number(rawCap);
+    }
+    const body = {
+      rate: $('inp-founding-rate').value.trim() === '' ? undefined : dec($('inp-founding-rate').value),
+      freeSalesByTier,
+      capByTier,
+    };
+    const res = await authFetch(`${API}/admin/config/founding-seller`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Save failed');
+    setStatus('status-founding', 'Saved', 'ok');
+    await loadFoundingConfig();
+  } catch (e) {
+    setStatus('status-founding', e.message, 'err');
+    // A rejected save must not leave the rejected value sitting in the
+    // field — reload the real saved config so the form always reflects
+    // what's actually stored, not what was last typed.
+    try { await loadFoundingConfig(); } catch (_) { /* keep the original error visible */ }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 /* ── Vendor table ── */
 let allVendors = [];
 
@@ -107,7 +182,7 @@ async function loadVendors() {
 function renderVendors(vendors) {
   const tbody = $('vendor-rate-table');
   if (!vendors.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="fee-loading">No vendors found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="fee-loading">No vendors found.</td></tr>';
     return;
   }
 
@@ -115,13 +190,25 @@ function renderVendors(vendors) {
     const source = v.commissionOverride != null ? 'override' : (v.type ? 'tier' : 'default');
     const sourceLabel = v.commissionOverride != null ? 'individual override' : `${v.type || 'casual'} tier rate`;
     const overrideVal = v.commissionOverride != null ? pct(v.commissionOverride) : '';
+    const fs = v.foundingSeller;
+
+    // While a Founding Seller's free window is still active, their real
+    // current rate is their own snapshotted founding rate (not necessarily
+    // 0% — a later "wave" could run at a smaller discount) — show that
+    // instead of the normal tier rate, with the normal rate kept visible as
+    // a small aside so it's not confusing.
+    const rateCell = fs?.active
+      ? `${fs.rate === 0 ? 'Free (0%)' : fmt(fs.rate)} <span class="rate-source" style="color:#854d0e">founding rate, normally ${fmt(v.normalEffectiveRate)}</span>`
+      : `${fmt(v.effectiveRate)} <span class="rate-source ${source}">${sourceLabel}</span>`;
 
     return `<tr data-id="${v._id}">
-      <td>${v.storeName || v.storeSlug || '—'}</td>
-      <td><span class="tier-badge ${v.type || 'casual'}">${v.type || 'casual'}</span></td>
+      <td>${escHtml(v.storeName || v.storeSlug || '—')}</td>
+      <td><span class="tier-badge ${v.type || 'casual'}">${escHtml(v.type || 'casual')}</span></td>
+      <td>${rateCell}</td>
       <td>
-        ${fmt(v.effectiveRate)}
-        <span class="rate-source ${source}">${sourceLabel}</span>
+        ${fs
+          ? `<span class="founding-badge">${fs.active ? 'Founding' : 'Founding (used up)'}</span><span class="founding-used">used ${fs.freeSalesUsed}/${fs.freeSalesLimit}</span>`
+          : '<span class="founding-none">—</span>'}
       </td>
       <td>
         <div style="display:flex;align-items:center;gap:6px;">
@@ -206,6 +293,11 @@ $('vendor-search').addEventListener('input', e => {
     await loadConfig();
   } catch {
     setStatus('status-defaults', 'Failed to load config', 'err');
+  }
+  try {
+    await loadFoundingConfig();
+  } catch {
+    setStatus('status-founding', 'Failed to load config', 'err');
   }
   await loadVendors();
 })();

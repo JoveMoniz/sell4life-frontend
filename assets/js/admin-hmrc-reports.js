@@ -11,7 +11,7 @@ function authFetch(url, opts = {}) {
   return fetch(url, { ...opts, credentials: 'include', headers });
 }
 
-function fmt(n) { return '£' + Number(n || 0).toFixed(2); }
+function fmt(n) { return '£' + Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
 function esc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -42,7 +42,11 @@ async function loadReport(year) {
 
   try {
     const res = await authFetch(`${API}/admin/vendors/hmrc-report?year=${year}`);
-    if (res.status === 401) { window.location.href = '/account/admin/signin.html'; return; }
+    if (res.status === 401) {
+      localStorage.setItem('postLoginRedirect', window.location.pathname + window.location.search);
+      window.location.href = '/account/admin/signin.html';
+      return;
+    }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       tbody.innerHTML = `<tr><td colspan="8" class="hmrc-empty" style="color:#b91c1c">${esc(err.error || 'Failed to load')}</td></tr>`;
@@ -124,7 +128,7 @@ document.getElementById('btn-export-csv').addEventListener('click', async () => 
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Export failed');
+      await window.s4lAlert(err.error || 'Export failed');
       return;
     }
     const blob = await res.blob();
@@ -138,7 +142,7 @@ document.getElementById('btn-export-csv').addEventListener('click', async () => 
     URL.revokeObjectURL(url);
   } catch (err) {
     console.error('Export error:', err);
-    alert('Export failed — check console.');
+    await window.s4lAlert('Export failed — check console.');
   } finally {
     btn.disabled = false;
     btn.textContent = 'Export CSV';

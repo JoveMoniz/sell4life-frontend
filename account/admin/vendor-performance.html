@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Vendor Performance | Admin</title>
+    <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
+    <link rel="stylesheet" href="/assets/css/admin.css?v=20261210b" />
+    <style>
+      #logoutBtn { padding: 5px 10px; font-size: 12px; font-weight: 500; }
+
+      .avp-info {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 20px;
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 13px;
+      }
+      .avp-info strong { font-size: 15px; }
+
+      .avp-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 10px 20px 6px;
+        background: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .avp-filter-btn {
+        padding: 4px 13px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #fff;
+        font-size: 12px;
+        cursor: pointer;
+        transition: background .12s, color .12s, border-color .12s;
+      }
+      .avp-filter-btn.active,
+      .avp-filter-btn:hover {
+        background: #0b6b6a;
+        color: #fff;
+        border-color: #0b6b6a;
+      }
+
+      .avp-body { max-width: 1100px; margin: 0 auto; padding: 0 20px 60px; }
+
+      .avp-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 12px;
+        padding: 16px 0 8px;
+      }
+      .avp-card {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 14px 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.05);
+      }
+      .avp-card-label {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #6b7280;
+        margin-bottom: 5px;
+      }
+      .avp-card-value { font-size: 1.3rem; font-weight: 700; color: #111827; line-height: 1.1; }
+      .avp-card-sub { font-size: 11px; color: #9ca3af; margin-top: 3px; }
+
+      .avp-section-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #374151;
+        margin: 22px 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .avp-chart-wrap {
+        background: #fcfcfb;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 16px;
+        position: relative;
+      }
+      .avp-tooltip {
+        position: absolute;
+        pointer-events: none;
+        background: #0b0b0b;
+        color: #fff;
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        line-height: 1.5;
+        display: none;
+        z-index: 5;
+        white-space: nowrap;
+      }
+
+      .avp-table-wrap { overflow-x: auto; }
+      .avp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .avp-table th {
+        text-align: left;
+        padding: 8px 10px;
+        background: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #6b7280;
+        white-space: nowrap;
+      }
+      .avp-table td { padding: 9px 10px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+      .avp-table tr:last-child td { border-bottom: none; }
+      .avp-num { text-align: right; font-variant-numeric: tabular-nums; }
+      .avp-empty { color: #9ca3af; text-align: center; padding: 18px; font-size: 13px; }
+      .avp-loading { color: #9ca3af; text-align: center; padding: 30px; font-size: 14px; }
+    </style>
+  </head>
+
+  <body class="admin">
+
+    <div class="admin-sticky">
+      <div class="admin-top">
+        <header class="admin-header">
+          <a href="/index.html" class="admin-logo">
+            <span class="logo-dollar">$</span>
+            <span class="logo-text">ell</span>
+            <span class="logo-four">4</span>
+            <span class="logo-text">Life</span>
+          </a>
+        </header>
+        <div class="admin-title">
+          <a href="/account/admin/vendors.html" class="admin-back" id="back-link">← vendors</a>
+          <h1 id="page-title">Vendor Performance</h1>
+        </div>
+        <button id="logoutBtn">Log out</button>
+      </div>
+
+      <div id="avp-info-bar" class="avp-info" style="display:none"></div>
+      <div class="avp-filters">
+        <button type="button" class="avp-filter-btn" data-period="week">This Week</button>
+        <button type="button" class="avp-filter-btn active" data-period="month">This Month</button>
+        <button type="button" class="avp-filter-btn" data-period="quarter">This Quarter</button>
+        <button type="button" class="avp-filter-btn" data-period="year">This Year</button>
+        <button type="button" class="avp-filter-btn" data-period="all">All Time</button>
+      </div>
+    </div>
+
+    <div class="avp-body">
+      <div class="avp-cards" id="avp-cards">
+        <div class="avp-loading">Loading…</div>
+      </div>
+
+      <div class="avp-section-title">Orders Over Time</div>
+      <div class="avp-chart-wrap">
+        <svg id="avp-orders-svg" width="100%" height="200" viewBox="0 0 1000 200" preserveAspectRatio="none" style="overflow:visible"></svg>
+      </div>
+
+      <div class="avp-section-title">Gross Revenue Over Time</div>
+      <div class="avp-chart-wrap">
+        <svg id="avp-revenue-svg" width="100%" height="200" viewBox="0 0 1000 200" preserveAspectRatio="none" style="overflow:visible"></svg>
+      </div>
+
+      <div class="avp-section-title">Top Products</div>
+      <div class="avp-chart-wrap">
+        <div class="avp-table-wrap">
+          <table class="avp-table">
+            <thead>
+              <tr><th>Product</th><th class="avp-num">Units Sold</th><th class="avp-num">Revenue</th></tr>
+            </thead>
+            <tbody id="avp-top-products">
+              <tr><td colspan="3" class="avp-empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/icons.js"></script>
+    <script src="/assets/js/client-info.js"></script>
+    <script src="/assets/js/require-admin.js"></script>
+    <script type="module" src="/assets/js/admin-vendor-performance.js?v=20261208e"></script>
+    <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
+  </body>
+</html>

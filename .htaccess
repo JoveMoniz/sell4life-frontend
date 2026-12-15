@@ -1,7 +1,45 @@
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^www\.sell4life\.com$ [NC]
+RewriteRule ^(.*)$ https://sell4life.com/$1 [L,R=301]
+
 ErrorDocument 404 /404.html
+
+# Clean-URL migration — the policy pages moved from /legal/*.html and
+# /help/faq.html to flat directories (matching /about/, /contact/). Every
+# redirect points straight at the final destination, no chains (notably
+# /legal/returns.html, which used to chain through /returns-refunds.html —
+# that page has itself now moved to /returns/, so this points there directly).
+Redirect 301 /legal/terms.html /terms/
+Redirect 301 /legal/privacy.html /privacy/
+Redirect 301 /legal/returns.html /returns/
+Redirect 301 /returns-refunds.html /returns/
+Redirect 301 /help/faq.html /faq/
+Redirect 301 /legal/vendor-tax-guide.html /vendor-tax-guide/
+
+# Clean product URLs: /product/<slug> serves product.html internally —
+# the browser's address bar keeps showing the clean path, nothing
+# redirects. Guarded with !-f/!-d so this never intercepts a request for
+# a real file (product.html itself, any future asset under /product/).
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^product/([^/]+)$ /product/product.html [L]
 
 <FilesMatch "\.(js|css)$">
   Header set Cache-Control "no-store, no-cache, must-revalidate"
   Header unset ETag
   FileETag None
 </FilesMatch>
+
+# HTML pages: browsers must check for a newer version on every load
+# (unchanged pages come back as a quick "not modified"), so site updates
+# reach visitors straight away instead of stale copies being reused for days.
+<FilesMatch "\.html?$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
+
+# Correct MIME types for ffmpeg.wasm's self-hosted files — the server's
+# default mapping was serving .wasm as text/plain and .js as the outdated
+# application/x-javascript, which silently stalls WebAssembly instantiation
+# and ES module loading in modern browsers instead of erroring outright.
+AddType application/wasm .wasm
+AddType text/javascript .js .mjs

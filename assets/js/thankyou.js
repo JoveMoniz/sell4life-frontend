@@ -17,10 +17,8 @@
     const plan = planRaw ? JSON.parse(planRaw) : null;
 
     if (plan && plan.buyNow) {
-      const backup = localStorage.getItem('cart_backup');
-      if (backup) localStorage.setItem('cart', backup);
-      else localStorage.removeItem('cart');
-      localStorage.removeItem('cart_backup');
+      // Buy Now never touches the real basket — just clear its own slot.
+      localStorage.removeItem('buyNowItem');
       localStorage.removeItem('buyNow');
     } else {
       localStorage.removeItem('cart');
@@ -57,6 +55,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const params = new URLSearchParams(window.location.search);
   const paymentIntentId = params.get('payment_intent');
+  const clientSecret = params.get('payment_intent_client_secret');
 
   // 🔥 STORE PAYMENT INTENT FOR GLOBAL CLEANUP
   localStorage.setItem('last_payment_intent', paymentIntentId);
@@ -95,9 +94,27 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const token = localStorage.getItem('s4l_token');
 
+  // No token means guest checkout used an email that already belongs to an
+  // existing account — by design, we never auto-log into someone else's
+  // account (see project memory on the guest-checkout security fix). The
+  // order details can still be fetched and shown here (not just a bare
+  // confirmation): /orders/by-payment accepts the PaymentIntent's own
+  // clientSecret as proof of ownership, same pattern already used by
+  // /orders/shipping-address — Stripe only ever reveals that secret to the
+  // browser that created this specific checkout.
   if (!token) {
-    window.location.href = '/account/signin.html';
-    return;
+    document.getElementById('ty-existing-account-panel')?.removeAttribute('hidden');
+  }
+
+  // Every /orders/by-payment call below uses this instead of a bare fetch —
+  // Bearer token when logged in, clientSecret query param otherwise.
+  function orderFetch() {
+    if (token) {
+      return fetch(`${API}/orders/by-payment/${paymentIntentId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
+    return fetch(`${API}/orders/by-payment/${paymentIntentId}?clientSecret=${encodeURIComponent(clientSecret || '')}`);
   }
 
   // Card stays hidden — spinner is visible via #ty-loading until data arrives
@@ -113,9 +130,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     while (Date.now() - started < maxMs) {
       try {
-        const res = await fetch(`${API}/orders/by-payment/${paymentIntentId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await orderFetch();
 
         if (res.ok) {
           const order = await res.json();
@@ -161,9 +176,31 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (idEl) idEl.textContent = displayId;
 
+    // Pre-fill the sign-in link's email so a guest whose checkout matched
+    // an existing account doesn't have to retype it, and send them straight
+    // to this order's own details page after logging in (reusing the same
+    // postLoginRedirect mechanism orders-details.html's own auth guard
+    // already honours) instead of bouncing back to this now-stale page.
+    if (!token) {
+      if (order.id) {
+        localStorage.setItem('postLoginRedirect', `/account/orders-details.html?id=${order.id}`);
+      }
+      if (order.email) {
+        const signInLink = document.getElementById('ty-existing-signin-link');
+        if (signInLink) signInLink.href = `/account/signin.html?email=${encodeURIComponent(order.email)}`;
+      }
+    }
+
     if (dateEl) {
       dateEl.textContent = order.createdAt ? new Date(order.createdAt).toLocaleString() : '-';
     }
+
+    // Show the same currency the buyer saw at checkout (order.displayCurrency*,
+    // captured there) instead of always hardcoding £ — the real Stripe charge
+    // is always GBP regardless, this is purely a display consistency fix.
+    const displaySymbol = order.displayCurrencySymbol || '£';
+    const displayRate = Number(order.displayCurrencyRate) || 1;
+    const fmtDisplay = (gbpAmount) => `${displaySymbol}${(Number(gbpAmount) * displayRate).toFixed(2)}`;
 
     if (itemsEl) {
       itemsEl.innerHTML = (order.items || [])
@@ -175,11 +212,11 @@ document.addEventListener('DOMContentLoaded', async () => {
           return `
             <div class="ty-item">
               <div class="ty-item-left">
-                <div class="ty-name-wrap"><span>${item.name}</span></div>
+                <div class="ty-name-wrap"><span>${escHtml(item.name)}</span></div>
                 <span class="ty-item-qty">×${qty}</span>
               </div>
               <span class="ty-item-subtotal">
-                £${total.toFixed(2)}
+                ${fmtDisplay(total)}
               </span>
             </div>
           `;
@@ -188,12 +225,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (totalEl) {
-      totalEl.textContent = `£${Number(order.total || 0).toFixed(2)}`;
+      totalEl.textContent = fmtDisplay(order.total || 0);
     }
 
     // =====================================================
     // ✅ SAFE STATUS UPDATE (THIS WAS MISSING)
     // =====================================================
+
+    // Analytics: fire the one event the whole funnel (product_view →
+    // add_to_cart → checkout_start) was always missing — nothing anywhere
+    // ever marked an order as actually completed, so the session timeline
+    // in admin analytics could never show a real purchase, even when one
+    // happened. Deduped per order id so a refresh of this page doesn't
+    // double-count the same sale.
+    try {
+      if (order.paymentStatus === 'paid' && window.s4lTrack) {
+        const trackedKey = `s4l_purchase_tracked_${order._id}`;
+        if (!sessionStorage.getItem(trackedKey)) {
+          window.s4lTrack('purchase', {
+            orderId: order._id,
+            total: Number(order.total || 0),
+            itemCount: (order.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0),
+          });
+          sessionStorage.setItem(trackedKey, '1');
+        }
+      }
+    } catch { /* tracking must never block the buyer seeing their order */ }
 
     if (statusMsg) {
       if (order.paymentStatus === 'paid') {
@@ -213,9 +270,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // fast attempt
     try {
-      const res = await fetch(`${API}/orders/by-payment/${paymentIntentId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await orderFetch();
 
       if (res.ok) {
         order = await res.json();
@@ -242,7 +297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderOrder(order);
     cleanupCart(order);
     showCard();
-
+    initTrackPanel(token, API);
 
     console.log('✅ Thankyou complete');
   } catch (err) {
@@ -251,3 +306,74 @@ document.addEventListener('DOMContentLoaded', async () => {
     showCard();
   }
 });
+
+// =======================================================
+// TRACK-YOUR-ORDER PANEL — only shown to a guest-checkout buyer
+// (passwordSet:false) who hasn't claimed their account yet. Setting a
+// password here uses the CURRENT session token, already logged in from
+// checkout — no email round-trip needed at this moment.
+// =======================================================
+async function initTrackPanel(token, API) {
+  const panel = document.getElementById('ty-track-panel');
+  const input = document.getElementById('ty-track-password');
+  const submitBtn = document.getElementById('ty-track-submit');
+  const msg = document.getElementById('ty-track-message');
+  if (!panel || !token) return;
+
+  try {
+    const res = await fetch(`${API}/account/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.passwordSet) return; // already a real/claimed account — nothing to prompt
+
+    panel.hidden = false;
+  } catch (err) {
+    console.warn('Track panel check failed:', err);
+    return;
+  }
+
+  submitBtn?.addEventListener('click', async () => {
+    const password = input?.value || '';
+    if (password.length < 8) {
+      msg.textContent = 'Password must be at least 8 characters.';
+      msg.className = 'ty-track-message ty-track-error';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Saving…';
+
+    try {
+      const res = await fetch(`${API}/account/set-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        msg.textContent = data.error || 'Could not set password.';
+        msg.className = 'ty-track-message ty-track-error';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Set Password & Track Order';
+        return;
+      }
+
+      msg.textContent = 'Password set — you can track this order any time from My Orders.';
+      msg.className = 'ty-track-message ty-track-success';
+      if (input) input.hidden = true;
+      submitBtn.hidden = true;
+    } catch (err) {
+      console.error('Set-password error:', err);
+      msg.textContent = 'Something went wrong. Please try again.';
+      msg.className = 'ty-track-message ty-track-error';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Set Password & Track Order';
+    }
+  });
+}

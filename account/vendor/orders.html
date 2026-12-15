@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -8,8 +8,9 @@
     <meta http-equiv="Expires" content="0" />
     <title>Vendor Orders | Sell4Life</title>
 
-    <link rel="stylesheet" href="/assets/css/layout.css" />
-    <link rel="stylesheet" href="/assets/css/vendor.css?v=20260622b" />
+    <link rel="stylesheet" href="/assets/css/layout.css?v=20261118a" />
+    <link rel="stylesheet" href="/assets/css/vendor.css?v=20261213a" />
+    <link rel="stylesheet" href="/assets/css/order-status.css?v=20260905a" />
     <style id="s4l-fouc">html{visibility:hidden}</style>
   </head>
 
@@ -23,7 +24,7 @@
 
           <div class="orders-sticky-header">
             <a href="/account/vendor/dashboard.html" class="vendor-back-link">
-               Back to dashboard
+               ← Back to dashboard
             </a>
 
             <h1 class="vendor-title">Orders</h1>
@@ -42,6 +43,7 @@
                 <button type="button" class="filter-btn" data-status="issues">Issues</button>
                 <button type="button" class="filter-btn" data-status="completed">Completed</button>
               </div>
+              <div id="filterCount" class="filter-count"></div>
             </div>
           </div>
 
@@ -55,9 +57,13 @@
     </div>
 
     <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/icons.js"></script>
+    <script src="/assets/js/client-info.js"></script>
     <script src="/assets/js/vendor-guard.js"></script>
-    <script src="/assets/js/layout.js?v=20260627"></script>
-    <script src="/assets/js/live-updates.js"></script>
-    <script src="/assets/js/vendor-orders.js?v=20260621"></script>
+    <script src="/assets/js/layout.js?v=20261210c"></script>
+    <script src="/assets/js/live-updates.js?v=20261210c"></script>
+    <script src="/assets/js/order-status.js?v=20260905a"></script>
+    <script src="/assets/js/vendor-currency-display.js?v=20261208a"></script>
+    <script src="/assets/js/vendor-orders.js?v=20261210c"></script>
   </body>
 </html>

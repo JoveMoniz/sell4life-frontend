@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Messages | Admin</title>
+    <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
+    <link rel="stylesheet" href="/assets/css/admin.css?v=20261210b" />
+    <link rel="stylesheet" href="/assets/css/messages.css?v=20261210c" />
+    <style>
+      #logoutBtn { padding: 5px 10px; font-size: 12px; font-weight: 500; }
+
+      .am-body { max-width: 860px; margin: 0 auto; padding: 0 20px 60px; }
+      .am-toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+      .am-search {
+        flex: 1 1 260px; max-width: 420px;
+        padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px;
+      }
+      .am-note { font-size: 12px; color: #9ca3af; margin: 0 0 16px; }
+
+      /* Admin is a read-only observer — never a participant, so hide any
+         reply form or offer-response buttons that leak in from the shared
+         thread markup (same renderer buyer/vendor pages use). */
+      .msg-reply-form, .msg-offer-actions, .msg-offer-counter-row { display: none !important; }
+    </style>
+  </head>
+
+  <body class="admin">
+    <div class="admin-sticky">
+      <div class="admin-top">
+        <header class="admin-header">
+          <a href="/index.html" class="admin-logo">
+            <span class="logo-dollar">$</span>
+            <span class="logo-text">ell</span>
+            <span class="logo-four">4</span>
+            <span class="logo-text">Life</span>
+          </a>
+        </header>
+        <div class="admin-title">
+          <a href="/account/admin/index.html" class="admin-back">← dashboard</a>
+          <h1>Messages</h1>
+        </div>
+        <button id="logoutBtn">Log out</button>
+      </div>
+    </div>
+
+    <div class="am-body">
+      <p class="am-note">Read-only — for reviewing buyer/seller conversations in a dispute. Admin cannot reply or respond to offers here.</p>
+      <div class="am-toolbar">
+        <input type="text" id="am-search" class="am-search" placeholder="Search by buyer, seller, or product…" />
+      </div>
+      <div id="am-root"><p class="msg-empty">Loading…</p></div>
+    </div>
+
+    <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/icons.js"></script>
+    <script src="/assets/js/client-info.js"></script>
+    <script src="/assets/js/require-admin.js"></script>
+    <script type="module" src="/assets/js/admin-messages.js?v=20261209a"></script>
+    <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
+  </body>
+</html>

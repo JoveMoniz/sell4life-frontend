@@ -1,6 +1,7 @@
 let currentPage = 1;
 let currentQuery = '';
 let currentStatus = 'all';
+let vendorsController = null;
 
 const API = window.API_BASE;
 
@@ -21,6 +22,9 @@ async function loadVendors(page = 1, q = '', status = 'all') {
   currentQuery = q;
   currentStatus = status;
 
+  if (vendorsController) vendorsController.abort();
+  vendorsController = new AbortController();
+
   let url = `${API}/admin/vendors?page=${page}`;
   if (q) url += `&q=${encodeURIComponent(q)}`;
   if (status !== 'all') url += `&status=${status}`;
@@ -28,9 +32,10 @@ async function loadVendors(page = 1, q = '', status = 'all') {
   if (tbody) tbody.innerHTML = '<tr><td colspan="10">Loading vendors...</td></tr>';
 
   try {
-    const res = await authFetch(url);
+    const res = await authFetch(url, { signal: vendorsController.signal });
 
     if (res.status === 401 || res.status === 403) {
+      localStorage.setItem('postLoginRedirect', window.location.pathname + window.location.search);
       window.location.href = '/account/admin/signin.html';
       return;
     }
@@ -39,7 +44,14 @@ async function loadVendors(page = 1, q = '', status = 'all') {
 
     renderVendorsTable(data.vendors || []);
     renderPagination(data.pagination);
+
+    const countEl = document.getElementById('filterCount');
+    if (countEl) {
+      const n = data.pagination?.total ?? 0;
+      countEl.textContent = `${n} vendor${n === 1 ? '' : 's'}`;
+    }
   } catch (err) {
+    if (err.name === 'AbortError') return;
     console.error(err);
     if (tbody) tbody.innerHTML = '<tr><td colspan="10">Failed to load vendors</td></tr>';
   }
@@ -66,7 +78,7 @@ function renderVendorsTable(vendors) {
 
     const created = v.createdAt ? new Date(v.createdAt).toLocaleDateString('en-GB') : '—';
     const commissionRate = v.commissionRate || 0.08;
-    const commission = Number(v.commission || 0).toFixed(2);
+    const commission = Number(v.commission || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const shortVId =
       '...' +
       String(v._id || '')
@@ -74,16 +86,16 @@ function renderVendorsTable(vendors) {
         .toUpperCase();
     tr.innerHTML = `
       <td>
-        ${v.storeName || 'No Name'}
+        ${escHtml(v.storeName || 'No Name')}
         <strong style="font-family:monospace;font-size:0.72rem;color:#6b7280;margin-left:4px">${shortVId}</strong>
       </td>
-      <td>${v.userId?.email || 'No email'}</td>
+      <td>${escHtml(v.userId?.email || 'No email')}</td>
       <td><span class="status status-${v.status}">${v.status}</span></td>
       <td>${v.orders || 0}</td>
-      <td>£${(v.grossRevenue || 0).toFixed(2)}</td>
-      <td>£${(v.refunds || 0).toFixed(2)}</td>
+      <td>£${(v.grossRevenue || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td>£${(v.refunds || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td style="color:#1d4ed8;font-weight:600">£${commission}</td>
-      <td>£${Number(v.netAfterCommission || 0).toFixed(2)}</td>
+      <td>£${Number(v.netAfterCommission || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td>${created}</td>
       <td>
         ${renderVendorActions(v)}
@@ -123,7 +135,7 @@ function buildVendorPanel(v) {
   const suspended = v.suspendedAt ? new Date(v.suspendedAt).toLocaleString() : null;
 
   const verifiedBadge = v.verified
-    ? '<span style="background:#dbeafe;color:#1d4ed8;padding:1px 7px;border-radius:10px;font-size:0.72rem;font-weight:600">✓ Verified</span>'
+    ? '<span style="background:#dbeafe;color:#1d4ed8;padding:1px 7px;border-radius:10px;font-size:0.72rem;font-weight:600"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> Verified</span>'
     : '';
   const featuredBadge = v.featured
     ? '<span style="background:#fef9c3;color:#92400e;padding:1px 7px;border-radius:10px;font-size:0.72rem;font-weight:600">Featured</span>'
@@ -131,16 +143,23 @@ function buildVendorPanel(v) {
 
   const stripeInfo = v.stripeAccountId
     ? `<div><strong>Stripe account:</strong> <code style="font-size:0.78rem">${v.stripeAccountId}</code></div>
-       <div><strong>Payouts:</strong> ${v.payoutEnabled ? '<span style="color:#15803d">Enabled ✓</span>' : '<span style="color:#b91c1c">Not enabled</span>'}</div>`
-    : '<div style="color:#9ca3af">No Stripe account connected</div>';
+       <div><strong>Payouts:</strong> ${v.payoutEnabled ? '<span style="color:#15803d">Enabled <svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg></span>' : '<span style="color:#b91c1c">Not enabled</span>'}</div>
+       <div><strong>Country:</strong> ${v.country || '<span style="color:#9ca3af">not set</span>'}</div>
+       <button class="action-btn reset-stripe-btn" data-id="${v._id}"
+         style="margin-top:6px;font-size:0.72rem;padding:2px 8px;background:#fef2f2;color:#b91c1c;border-color:#fecaca">
+         Reset Stripe connection
+       </button>
+       <span class="reset-stripe-msg" data-id="${v._id}" style="font-size:0.72rem;color:#15803d;margin-left:6px"></span>`
+    : `<div style="color:#9ca3af">No Stripe account connected</div>
+       <div><strong>Country:</strong> ${v.country ? escHtml(v.country) : '<span style="color:#9ca3af">not set</span>'}</div>`;
 
   return `
     <div style="padding:16px 0">
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">
-        <strong style="font-size:1rem">${v.storeName || '—'}</strong>
+        <strong style="font-size:1rem">${escHtml(v.storeName || '—')}</strong>
         <strong style="font-family:monospace;font-size:0.78rem;color:#6b7280">${shortVId}</strong>
-        <span class="status status-${v.status}" style="font-size:0.78rem">${v.status}</span>
-        ${v.type ? `<span style="background:#f3f4f6;color:#374151;padding:1px 7px;border-radius:10px;font-size:0.72rem;text-transform:capitalize">${v.type}</span>` : ''}
+        <span class="status status-${v.status}" style="font-size:0.78rem">${escHtml(v.status)}</span>
+        ${v.type ? `<span style="background:#f3f4f6;color:#374151;padding:1px 7px;border-radius:10px;font-size:0.72rem;text-transform:capitalize">${escHtml(v.type)}</span>` : ''}
         ${verifiedBadge} ${featuredBadge}
       </div>
 
@@ -148,19 +167,19 @@ function buildVendorPanel(v) {
 
         <div>
           <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:6px">Store</div>
-          <div><strong>Slug:</strong> ${v.storeSlug || '—'}</div>
-          <div><strong>Type:</strong> ${v.type || '—'}</div>
-          ${v.storeDescription ? `<div style="margin-top:4px;color:#374151;font-size:0.85rem">${v.storeDescription}</div>` : ''}
+          <div><strong>Slug:</strong> ${escHtml(v.storeSlug || '—')}</div>
+          <div><strong>Type:</strong> ${escHtml(v.type || '—')}</div>
+          ${v.storeDescription ? `<div style="margin-top:4px;color:#374151;font-size:0.85rem">${escHtml(v.storeDescription)}</div>` : ''}
         </div>
 
         <div>
           <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:6px">Financials</div>
           <div><strong>Orders:</strong> ${v.orders || 0}</div>
-          <div><strong>Gross:</strong> £${(v.grossRevenue || 0).toFixed(2)}</div>
-          <div><strong>Refunds:</strong> £${(v.refunds || 0).toFixed(2)}</div>
-          <div><strong>Commission:</strong> <span style="color:#1d4ed8;font-weight:600">£${Number(v.commission || 0).toFixed(2)}</span></div>
+          <div><strong>Gross:</strong> £${(v.grossRevenue || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div><strong>Refunds:</strong> £${(v.refunds || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div><strong>Commission:</strong> <span style="color:#1d4ed8;font-weight:600">£${Number(v.commission || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
           <div><strong>Current rate:</strong> <span style="color:#6b7280;font-weight:600">${Math.round((v.commissionRate || 0.08) * 100)}%</span> <span style="font-size:0.72rem;color:#9ca3af">applies to new orders</span></div>
-          <div><strong>Net to Vendor:</strong> £${Number(v.netAfterCommission || 0).toFixed(2)}</div>
+          <div><strong>Net to Vendor:</strong> £${Number(v.netAfterCommission || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           <div><strong>VAT:</strong> ${v.vatRegistered ? `Registered${v.vatNumber ? ` · <code style="font-size:0.78rem">${v.vatNumber}</code>` : ''}` : 'Not registered'}</div>
         </div>
 
@@ -171,7 +190,7 @@ function buildVendorPanel(v) {
 
         <div>
           <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:6px">Account</div>
-          <div><strong>Email:</strong> <a href="mailto:${email}" style="color:#1d4ed8">${email}</a></div>
+          <div><strong>Email:</strong> <a href="mailto:${escHtml(email)}" style="color:#1d4ed8">${escHtml(email)}</a></div>
           <div><strong>Created:</strong> ${created}</div>
           ${approved !== '—' ? `<div><strong>Approved:</strong> ${approved}</div>` : ''}
           ${suspended ? `<div><strong>Suspended:</strong> ${suspended}</div>` : ''}
@@ -188,6 +207,10 @@ function buildVendorPanel(v) {
         <a href="/account/admin/vendor-products.html?id=${v._id}" target="_blank"
           style="padding:4px 10px;border:1px solid #d1d5db;border-radius:4px;background:#fff;font-size:0.8rem;color:#374151;text-decoration:none">
           View Products ↗
+        </a>
+        <a href="/account/admin/vendor-performance.html?id=${v._id}" target="_blank"
+          style="padding:4px 10px;border:1px solid #d1d5db;border-radius:4px;background:#fff;font-size:0.8rem;color:#374151;text-decoration:none">
+          View Performance ↗
         </a>
         <a href="/account/admin/financials.html" target="_blank"
           style="padding:4px 10px;border:1px solid #d1d5db;border-radius:4px;background:#fff;font-size:0.8rem;color:#374151;text-decoration:none">
@@ -222,12 +245,37 @@ function buildVendorPanel(v) {
    CLICK HANDLER
 ========================================= */
 document.getElementById('vendorsTable').addEventListener('click', async (e) => {
+  // Reset Stripe connection — checked before the generic .action-btn
+  // handler below since this one is a POST, not a PATCH, and has no
+  // simple /:action URL suffix to reuse.
+  const resetBtn = e.target.closest('.reset-stripe-btn');
+  if (resetBtn) {
+    const id = resetBtn.dataset.id;
+    const msg = document.querySelector(`.reset-stripe-msg[data-id="${id}"]`);
+    if (!(await window.s4lConfirm('Reset this vendor\'s Stripe connection? They\'ll need to reconnect a bank account from scratch.'))) return;
+    resetBtn.disabled = true;
+    try {
+      const res = await authFetch(`${API}/admin/vendors/${id}/reset-stripe`, { method: 'POST' });
+      if (!res.ok) {
+        if (msg) { msg.textContent = 'Failed'; msg.style.color = '#b91c1c'; }
+        resetBtn.disabled = false;
+        return;
+      }
+      loadVendors(currentPage, currentQuery, currentStatus);
+    } catch (err) {
+      console.error(err);
+      if (msg) { msg.textContent = 'Error'; msg.style.color = '#b91c1c'; }
+      resetBtn.disabled = false;
+    }
+    return;
+  }
+
   // Existing action buttons
   const actionBtn = e.target.closest('.action-btn');
   if (actionBtn) {
     const id = actionBtn.dataset.id;
     const action = actionBtn.dataset.action;
-    if (action === 'reject' && !confirm('Reject this vendor application? They will be notified by email.')) return;
+    if (action === 'reject' && !(await window.s4lConfirm('Reject this vendor application? They will be notified by email.'))) return;
     try {
       const res = await authFetch(`${API}/admin/vendors/${id}/${action}`, { method: 'PATCH' });
       if (!res.ok) {
@@ -381,8 +429,26 @@ function renderPagination(pagination) {
 const searchInput = document.getElementById('vendorSearch');
 if (searchInput) {
   let timer;
+  let vendorSearchWasEmpty = true;
   searchInput.addEventListener('input', () => {
     clearTimeout(timer);
+    const q = searchInput.value.trim();
+    // Fire immediately on the first character of a new search — otherwise a
+    // fast typist cancels every debounce timer before it fires, and results
+    // only appear once they happen to pause, at whatever character count
+    // that lands on.
+    if (!q) {
+      vendorSearchWasEmpty = true;
+      currentQuery = '';
+      loadVendors(1, '', currentStatus);
+      return;
+    }
+    if (vendorSearchWasEmpty) {
+      vendorSearchWasEmpty = false;
+      currentQuery = q;
+      loadVendors(1, q, currentStatus);
+      return;
+    }
     timer = setTimeout(() => {
       currentQuery = searchInput.value.trim();
       loadVendors(1, currentQuery, currentStatus);
@@ -438,9 +504,19 @@ async function loadPayoutRequests() {
           month: 'short',
           year: 'numeric',
         });
+        const autoTransfer = !!(vendor.stripeAccountId && vendor.payoutEnabled);
+        const transferBadge = autoTransfer
+          ? '<div style="margin-top:3px"><span style="background:#f0fdf4;color:#15803d;padding:1px 7px;border-radius:10px;font-size:0.7rem;font-weight:600"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M13 3L4 14h6l-1 7 9-11h-6l1-7z"/></svg> Auto via Stripe</span></div>'
+          : '<div style="margin-top:3px"><span style="color:#9ca3af;font-size:0.72rem">No Stripe account — pay manually</span></div>';
+        const countryBadge = vendor.country && vendor.country !== 'GB'
+          ? `<div style="margin-top:3px"><span style="background:#eff6ff;color:#1d4ed8;padding:1px 7px;border-radius:10px;font-size:0.7rem;font-weight:600">${escHtml(vendor.country)}</span></div>`
+          : '';
+        const estimate = p.payoutEstimate
+          ? ` <span style="color:#6b7280;font-weight:500;font-size:0.85em">(≈ ${escHtml(p.payoutEstimate.symbol || '$')}${Number(p.payoutEstimate.amount || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>`
+          : '';
         return `<tr data-payout-id="${p._id}">
-  <td><strong>${storeName}</strong><br><small style="color:#6b7280">${email}</small></td>
-  <td><strong>£${Number(p.amount).toFixed(2)}</strong></td>
+  <td><strong>${escHtml(storeName)}</strong><br><small style="color:#6b7280">${escHtml(email)}</small>${transferBadge}${countryBadge}</td>
+  <td><strong>£${Number(p.amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>${estimate}</td>
   <td>${date}</td>
   <td>
     <div class="payout-actions">
@@ -459,6 +535,31 @@ async function loadPayoutRequests() {
 
 document.getElementById('payout-panel-toggle').addEventListener('click', () => {
   document.getElementById('payout-panel-body')?.classList.toggle('is-open');
+});
+
+document.getElementById('settings-panel-toggle').addEventListener('click', () => {
+  document.getElementById('settings-panel-body')?.classList.toggle('is-open');
+});
+
+document.getElementById('btn-run-payout-worker').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-run-payout-worker');
+  const msg = document.getElementById('payout-worker-msg');
+  btn.disabled = true;
+  msg.textContent = 'Running…';
+  try {
+    const res = await authFetch(`${API}/admin/vendors/payouts/run-worker`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) {
+      msg.textContent = data.error || 'Failed to run worker';
+    } else {
+      msg.textContent = `Checked ${data.checked}, paid ${data.paid}, skipped ${data.skipped}, errors ${data.errors}`;
+      loadPayoutRequests();
+    }
+  } catch (err) {
+    msg.textContent = 'Network error';
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 document.getElementById('payout-requests-body').addEventListener('click', async (e) => {
@@ -483,7 +584,8 @@ document.getElementById('payout-requests-body').addEventListener('click', async 
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      showAlert('Action failed');
+      const data = await res.json().catch(() => ({}));
+      showAlert(data.error || 'Action failed');
       btn.disabled = false;
       return;
     }
@@ -552,105 +654,105 @@ document.addEventListener('click', (e) => {
 });
 
 /* =========================================
-   UPGRADE REQUESTS PANEL
-========================================= */
-async function loadUpgradeRequests() {
-  const tbody = document.getElementById('upgrade-requests-body');
-  const badge = document.getElementById('upgrade-badge');
-  if (!tbody) return;
-
-  tbody.innerHTML = '<tr><td colspan="5" class="admin-payout-empty">Loading…</td></tr>';
-
-  try {
-    const res = await authFetch(`${API}/admin/vendors/upgrade-requests`);
-    const data = await res.json();
-
-    if (!res.ok) {
-      tbody.innerHTML = `<tr><td colspan="5" class="admin-payout-empty" style="color:#b91c1c">Error: ${data.error || res.status}</td></tr>`;
-      return;
-    }
-
-    const requests = data.requests || [];
-
-    if (badge) {
-      badge.textContent = requests.length;
-      badge.style.display = requests.length ? 'inline-block' : 'none';
-    }
-
-    if (!requests.length) {
-      tbody.innerHTML =
-        '<tr><td colspan="5" class="admin-payout-empty">No pending upgrade requests</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = requests
-      .map((r) => {
-        const requestedAt = new Date(r.requestedAt).toLocaleDateString('en-GB', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        });
-        return `<tr data-upgrade-id="${r._id}">
-  <td><strong>${r.storeName}</strong><br><small style="color:#6b7280">${r.email}</small></td>
-  <td><span style="text-transform:capitalize">${r.currentTier}</span></td>
-  <td><span style="text-transform:capitalize;font-weight:600;color:#f59e0b">${r.requestedTier}</span></td>
-  <td><div style="max-width:200px;white-space:normal;word-wrap:break-word;color:#6b7280;font-size:0.85rem">${(r.message || '(no message)').substring(0, 100)}</div></td>
-  <td>
-    <div style="display:flex;gap:6px">
-      <button class="btn-upgrade-approve" data-id="${r._id}" data-action="approve" style="padding:4px 10px;background:#15803d;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem">Approve</button>
-      <button class="btn-upgrade-reject" data-id="${r._id}" data-action="reject" style="padding:4px 10px;background:#b91c1c;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem">Reject</button>
-    </div>
-  </td>
-</tr>`;
-      })
-      .join('');
-  } catch (err) {
-    console.error('Upgrade requests error:', err);
-    tbody.innerHTML = `<tr><td colspan="5" class="admin-payout-empty" style="color:#b91c1c">Failed to load: ${err.message}</td></tr>`;
-  }
-}
-
-document.getElementById('upgrade-panel-toggle').addEventListener('click', () => {
-  const body = document.getElementById('upgrade-panel-body');
-  if (!body) return;
-  const opening = !body.classList.contains('is-open');
-  body.classList.toggle('is-open');
-  if (opening) loadUpgradeRequests();
-});
-
-document.getElementById('upgrade-requests-body').addEventListener('click', async (e) => {
-  const btn = e.target.closest('[data-action]');
-  if (!btn) return;
-
-  const id = btn.dataset.id;
-  const action = btn.dataset.action;
-
-  const label = action === 'approve' ? 'Approve this tier upgrade?' : 'Reject this upgrade request?';
-  if (!await showConfirm(label)) return;
-
-  btn.disabled = true;
-  try {
-    const res = await authFetch(`${API}/admin/vendors/${id}/upgrade`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action }),
-    });
-    if (!res.ok) {
-      showAlert('Action failed');
-      btn.disabled = false;
-      return;
-    }
-    loadUpgradeRequests();
-    loadVendors();
-  } catch (err) {
-    showAlert('Network error');
-    btn.disabled = false;
-  }
-});
-
-/* =========================================
    INIT
 ========================================= */
 loadVendors();
 loadPayoutRequests();
-loadUpgradeRequests();
+
+/* =========================================
+   EU SELLING GATE
+========================================= */
+async function loadEuSellingToggle() {
+  const toggle = document.getElementById('eu-selling-toggle');
+  const statusTxt = document.getElementById('eu-selling-status-text');
+  if (!toggle) return;
+  try {
+    const res = await authFetch(`${API}/admin/config/eu-selling`);
+    const data = await res.json();
+    toggle.checked = !!data.euSellingEnabled;
+    statusTxt.textContent = toggle.checked ? 'On' : 'Off';
+    statusTxt.className = `arv-status-text ${toggle.checked ? 'on' : ''}`;
+  } catch (err) {
+    console.error('Load EU selling config failed:', err);
+  }
+
+  toggle.addEventListener('change', async () => {
+    const enabled = toggle.checked;
+    toggle.disabled = true;
+    const label = enabled
+      ? 'Turn ON real sales from non-UK sellers? Only do this once DAC7 registration is actually complete.'
+      : 'Turn OFF real sales from non-UK sellers?';
+    if (!(await window.s4lConfirm(label))) {
+      toggle.checked = !enabled;
+      toggle.disabled = false;
+      return;
+    }
+    try {
+      const res = await authFetch(`${API}/admin/config/eu-selling`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ euSellingEnabled: enabled }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Save failed');
+      statusTxt.textContent = data.euSellingEnabled ? 'On' : 'Off';
+      statusTxt.className = `arv-status-text ${data.euSellingEnabled ? 'on' : ''}`;
+    } catch (err) {
+      console.error(err);
+      toggle.checked = !enabled;
+      showAlert('Could not save — please try again.');
+    } finally {
+      toggle.disabled = false;
+    }
+  });
+}
+loadEuSellingToggle();
+
+/* =========================================
+   US SELLING GATE
+========================================= */
+async function loadUsSellingToggle() {
+  const toggle = document.getElementById('us-selling-toggle');
+  const statusTxt = document.getElementById('us-selling-status-text');
+  if (!toggle) return;
+  try {
+    const res = await authFetch(`${API}/admin/config/us-selling`);
+    const data = await res.json();
+    toggle.checked = !!data.usSellingEnabled;
+    statusTxt.textContent = toggle.checked ? 'On' : 'Off';
+    statusTxt.className = `arv-status-text ${toggle.checked ? 'on' : ''}`;
+  } catch (err) {
+    console.error('Load US selling config failed:', err);
+  }
+
+  toggle.addEventListener('change', async () => {
+    const enabled = toggle.checked;
+    toggle.disabled = true;
+    const label = enabled
+      ? 'Turn ON real sales from US sellers?'
+      : 'Turn OFF real sales from US sellers?';
+    if (!(await window.s4lConfirm(label))) {
+      toggle.checked = !enabled;
+      toggle.disabled = false;
+      return;
+    }
+    try {
+      const res = await authFetch(`${API}/admin/config/us-selling`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usSellingEnabled: enabled }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Save failed');
+      statusTxt.textContent = data.usSellingEnabled ? 'On' : 'Off';
+      statusTxt.className = `arv-status-text ${data.usSellingEnabled ? 'on' : ''}`;
+    } catch (err) {
+      console.error(err);
+      toggle.checked = !enabled;
+      showAlert('Could not save — please try again.');
+    } finally {
+      toggle.disabled = false;
+    }
+  });
+}
+loadUsSellingToggle();

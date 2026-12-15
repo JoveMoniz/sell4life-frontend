@@ -20,7 +20,8 @@ function authFetch(url, opts = {}) {
   return fetch(url, { ...opts, credentials: 'include', headers });
 }
 
-function fmt(n) { return '£' + Number(n || 0).toFixed(2); }
+// fmtVendorMoney (from vendor-currency-display.js) shows dollar-only for a
+// US vendor, pound-only for everyone else — no plain fmt() left here.
 
 async function load(period = 'all') {
   const wrap = document.getElementById('payouts-wrap');
@@ -30,7 +31,11 @@ async function load(period = 'all') {
     : `${API}/vendor/payouts`;
   try {
     const res = await authFetch(url);
-    if (res.status === 401) { window.location.href = '/account/signin.html'; return; }
+    if (res.status === 401) {
+      localStorage.setItem('postLoginRedirect', window.location.pathname + window.location.search);
+      window.location.href = '/account/signin.html';
+      return;
+    }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       wrap.innerHTML = `<p style="color:#b91c1c">${err.error || 'Failed to load payouts.'}</p>`;
@@ -44,13 +49,13 @@ async function load(period = 'all') {
   }
 }
 
-function buildScheduleSection(schedule) {
+function buildScheduleSection(schedule, dc) {
   if (!schedule || !schedule.length) return '';
   const rows = schedule.map(r => {
     const label = new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#fff;border-radius:6px;border:1px solid #fef3c7;font-size:0.88rem;margin-bottom:4px">'
       + '<span style="color:#374151;font-weight:500">' + label + '</span>'
-      + '<span style="color:#059669;font-weight:700">+' + fmt(r.amount) + '</span>'
+      + '<span style="color:#059669;font-weight:700">+' + fmtVendorMoney(r.amount, dc) + '</span>'
       + '</div>';
   }).join('');
   return '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:16px 20px;margin-bottom:24px">'
@@ -60,8 +65,25 @@ function buildScheduleSection(schedule) {
     + '</div>';
 }
 
+function buildReleasedHistorySection(schedule, dc) {
+  if (!schedule || !schedule.length) return '';
+  const rows = schedule.map(r => {
+    const label = new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#fff;border-radius:6px;border:1px solid #bbf7d0;font-size:0.88rem;margin-bottom:4px">'
+      + '<span style="color:#374151;font-weight:500">' + label + '</span>'
+      + '<span style="color:#059669;font-weight:700">+' + fmtVendorMoney(r.amount, dc) + '</span>'
+      + '</div>';
+  }).join('');
+  return '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:16px 20px;margin-bottom:24px">'
+    + '<div style="font-size:0.9rem;font-weight:700;color:#166534;margin-bottom:4px">Released Reserves</div>'
+    + '<p style="font-size:0.78rem;color:#15803d;margin:0 0 12px">Already released into your available balance:</p>'
+    + rows
+    + '</div>';
+}
+
 function render(data, wrap) {
   const b = data;
+  const dc = data.displayCurrency;
   const payouts = data.payouts || [];
   const period = data.period || 'all';
   const ps = data.periodStats;
@@ -101,20 +123,20 @@ function render(data, wrap) {
           <a href="/account/vendor/settings.html" style="display:block;margin-top:6px;color:#7f1d1d;font-weight:600;text-decoration:underline">Submit tax information in Settings →</a>
         </div>
         <button type="button" class="payout-request-btn" disabled title="Submit your tax information to unlock payouts">
-          Request ${fmt(b.pendingBalance)}
+          Request ${fmtVendorMoney(b.pendingBalance, dc)}
         </button>
        </div>`
     : `<div class="payout-request-box">
         <h3>Request a Payout</h3>
         <p style="font-size:13px;color:#374151;margin:0 0 12px">
-          Available balance: <strong>${fmt(b.pendingBalance)}</strong>
+          Available balance: <strong>${fmtVendorMoney(b.pendingBalance, dc)}</strong>
           ${b.pendingBalance > 0 && b.pendingBalance < data.minimumPayout
-            ? `<span style="color:#9ca3af;margin-left:6px">(minimum ${fmt(data.minimumPayout)})</span>`
+            ? `<span style="color:#9ca3af;margin-left:6px">(minimum ${fmtVendorMoney(data.minimumPayout, dc)})</span>`
             : ''}
         </p>
         <button type="button" class="payout-request-btn" id="request-btn"
           ${b.pendingBalance < data.minimumPayout ? 'disabled' : ''}>
-          Request ${fmt(b.pendingBalance)}
+          Request ${fmtVendorMoney(b.pendingBalance, dc)}
         </button>
         ${holdNote}
         <div class="payout-msg" id="payout-msg"></div>
@@ -124,76 +146,109 @@ function render(data, wrap) {
     ? payouts.map(p => {
         const date = new Date(p.requestedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
         const paidDate = p.paidAt ? new Date(p.paidAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+        // A 'paid' payout has its REAL transferred currency/amount stored —
+        // use that instead of re-estimating at today's (possibly different) rate.
+        const amountDisplay = p.status === 'paid' && p.payoutCurrency && p.payoutCurrency !== 'GBP'
+          ? fmtVendorMoney(p.amount, { currency: p.payoutCurrency, rate: p.payoutAmount / p.amount })
+          : fmtVendorMoney(p.amount, dc);
+        // Context, not a literal earmark — balance is pooled, so this is how
+        // much reserve released between this payout and the previous one,
+        // not "these specific funds".
+        const reserveNote = p.reserveReleasedSinceLastPayout > 0
+          ? `<div style="font-size:11px;color:#b45309;margin-top:2px">incl. ${fmtVendorMoney(p.reserveReleasedSinceLastPayout, dc)} from reserve</div>`
+          : '';
         return `<tr>
           <td>${date}</td>
-          <td><strong>${fmt(p.amount)}</strong></td>
+          <td><strong>${amountDisplay}</strong>${reserveNote}</td>
           <td><span class="payout-status ${p.status}">${p.status}</span></td>
           <td>${paidDate}</td>
           <td style="font-size:11px;color:#6b7280">${p.reference || '—'}</td>
         </tr>`;
       }).join('')
-    : `<tr><td colspan="5" class="payout-empty">No payout history yet.</td></tr>`;
+    : `<tr><td colspan="5" class="payout-empty">${period === 'all' ? 'No payout history yet.' : `No payouts ${subLabel}.`}</td></tr>`;
 
-  // Net sales + commission are period-sensitive; stripe fees + reserve are always all-time totals
+  // Net sales + commission are period-sensitive; reserve is always an all-time total
   const netSalesVal   = ps ? ps.netAfterFees   : b.netAfterFeesAllTime;
   const commissionVal = ps ? ps.commissionPaid : b.commissionAllTime;
+  const reserveReleasedVal = ps ? ps.reserveReleased : b.lifetimeReserveReleased;
+  const paidOutVal         = ps ? ps.paidOut         : b.totalPaidOut;
+
+  const fs = b.foundingSeller;
+  const foundingRatePct = fs ? Math.round(fs.rate * 100) : 0;
+  const foundingJoinedText = fs?.joinedAt
+    ? ` Joined the program ${new Date(fs.joinedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}.`
+    : '';
+  const foundingBannerHtml = fs?.active
+    ? `<div class="txn-founding-banner"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><circle cx="12" cy="8" r="5"/><path d="M9 12.5L7 21l5-3 5 3-2-8.5"/></svg> Founding Seller — ${foundingRatePct === 0 ? "you're paying 0% platform fee" : `you're paying a discounted ${foundingRatePct}% platform fee`}. ${fs.remaining} free sale${fs.remaining !== 1 ? 's' : ''} left (${fs.used}/${fs.limit} used, normally ${Math.round(b.normalCommissionRate * 100)}%).${foundingJoinedText}</div>`
+    : fs?.enrolled
+      ? `<div class="txn-founding-banner">Your Founding Seller sales have all been used (${fs.used}/${fs.limit}) — the normal ${Math.round(b.normalCommissionRate * 100)}% rate now applies.${foundingJoinedText}</div>`
+      : '';
 
   wrap.innerHTML = `
+    ${foundingBannerHtml}
     <div class="payout-cards">
       <div class="payout-card">
         <div class="payout-card-label">Available</div>
-        <div class="payout-card-value highlight">${fmt(b.pendingBalance)}</div>
+        <div class="payout-card-value highlight">${fmtVendorMoney(b.pendingBalance, dc)}</div>
         <div class="payout-card-sub">ready to request</div>
       </div>
       <div class="payout-card">
         <div class="payout-card-label">Net Sales</div>
-        <div class="payout-card-value">${fmt(netSalesVal)}</div>
+        <div class="payout-card-value">${fmtVendorMoney(netSalesVal, dc)}</div>
         <div class="payout-card-sub">${subLabel}, after commission</div>
       </div>
       <div class="payout-card">
         <div class="payout-card-label">Shipping Collected</div>
-        <div class="payout-card-value">${fmt(b.shippingAllTime || 0)}</div>
+        <div class="payout-card-value">${fmtVendorMoney(b.shippingAllTime || 0, dc)}</div>
         <div class="payout-card-sub">all time, passes through to you</div>
       </div>
       <div class="payout-card">
         <div class="payout-card-label">Total Paid Out</div>
-        <div class="payout-card-value">${fmt(b.totalPaidOut)}</div>
+        <div class="payout-card-value">${fmtVendorMoney(b.totalPaidOut, dc)}</div>
         <div class="payout-card-sub">received so far</div>
       </div>
       <div class="payout-card">
         <div class="payout-card-label">Commission Paid</div>
-        <div class="payout-card-value negative">${fmt(commissionVal)}</div>
+        <div class="payout-card-value negative">${fmtVendorMoney(commissionVal, dc)}</div>
         <div class="payout-card-sub">platform fee, ${subLabel}</div>
       </div>
       ${b.vendorType === 'casual' ? `
       <div class="payout-card">
         <div class="payout-card-label">Your Rate</div>
-        <div class="payout-card-value">${Math.round((b.commissionRate || 0.08) * 100)}%</div>
-        <div class="payout-card-sub">current platform fee</div>
+        <div class="payout-card-value" style="${fs?.active ? 'color:#854d0e' : ''}">${fs?.active ? (foundingRatePct === 0 ? `Free ${window.s4lIcon ? window.s4lIcon('award') : ''}` : `${foundingRatePct}% ${window.s4lIcon ? window.s4lIcon('award') : ''}`) : Math.round((b.commissionRate || 0.08) * 100) + '%'}</div>
+        <div class="payout-card-sub">${fs?.active ? `${fs.remaining} free sale${fs.remaining !== 1 ? 's' : ''} left` : 'current platform fee'}</div>
       </div>` : ''}
       <div class="payout-card">
-        <div class="payout-card-label">Stripe Fees</div>
-        <div class="payout-card-value" style="color:#1d4ed8">${fmt(b.totalStripeFees)}</div>
-        <div class="payout-card-sub">all time, covered by platform</div>
+        <div class="payout-card-label">In Reserve</div>
+        <div class="payout-card-value" style="color:#f59e0b">${fmtVendorMoney(b.reservedBalance, dc)}</div>
+        <div class="payout-card-sub">current total · releases at 90 days</div>
       </div>
       <div class="payout-card">
-        <div class="payout-card-label">In Reserve</div>
-        <div class="payout-card-value" style="color:#f59e0b">${fmt(b.reservedBalance)}</div>
-        <div class="payout-card-sub">current total · releases at 90 days</div>
+        <div class="payout-card-label">Reserve Released</div>
+        <div class="payout-card-value" style="color:#059669">${fmtVendorMoney(reserveReleasedVal, dc)}</div>
+        <div class="payout-card-sub">${subLabel}</div>
+      </div>
+      <div class="payout-card">
+        <div class="payout-card-label">Paid Out</div>
+        <div class="payout-card-value">${fmtVendorMoney(paidOutVal, dc)}</div>
+        <div class="payout-card-sub">${subLabel}</div>
       </div>
       ${b.vendorType === 'casual' ? `
       <div class="payout-card">
         <div class="payout-card-label">Reserve Rate</div>
         <div class="payout-card-value">${Math.round((b.reserveRate || 0.10) * 100)}%</div>
-        <div class="payout-card-sub">current reserve hold${b.trustedSeller ? ' · ✓ Trusted' : ''}</div>
+        <div class="payout-card-sub">current reserve hold${b.trustedSeller ? ' · <svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> Trusted' : ''}</div>
       </div>` : ''}
     </div>
 
     ${requestSection}
 
-    ${buildScheduleSection(b.reserveSchedule)}
+    ${buildScheduleSection(b.reserveSchedule, dc)}
+
+    ${buildReleasedHistorySection(b.releasedReserveSchedule, dc)}
 
     <div class="payout-history-title">Payout History</div>
+    <div class="filter-count">${data.payoutsTotal ?? payouts.length} payout${(data.payoutsTotal ?? payouts.length) === 1 ? '' : 's'}</div>
     <table class="payout-table">
       <thead>
         <tr>
@@ -211,7 +266,7 @@ function render(data, wrap) {
   const btn = document.getElementById('request-btn');
   if (btn) {
     btn.addEventListener('click', async () => {
-      if (!await showConfirm(`Request a payout of ${fmt(b.pendingBalance)}?`)) return;
+      if (!await showConfirm(`Request a payout of ${fmtVendorMoney(b.pendingBalance, dc)}?`)) return;
       btn.disabled = true;
       btn.textContent = 'Requesting…';
       const msgEl = document.getElementById('payout-msg');
@@ -222,7 +277,7 @@ function render(data, wrap) {
           msgEl.textContent = json.error || 'Request failed.';
           msgEl.className = 'payout-msg error';
           btn.disabled = false;
-          btn.textContent = `Request ${fmt(b.pendingBalance)}`;
+          btn.textContent = `Request ${fmtVendorMoney(b.pendingBalance, dc)}`;
         } else {
           msgEl.textContent = 'Payout request submitted. Admin will process it shortly.';
           msgEl.className = 'payout-msg success';
@@ -233,22 +288,23 @@ function render(data, wrap) {
         msgEl.textContent = 'Network error.';
         msgEl.className = 'payout-msg error';
         btn.disabled = false;
-        btn.textContent = `Request ${fmt(b.pendingBalance)}`;
+        btn.textContent = `Request ${fmtVendorMoney(b.pendingBalance, dc)}`;
       }
     });
   }
 }
 
-// Wire up period filter buttons (module is deferred — DOM already ready)
-const _filter = document.getElementById('payout-period-filter');
-if (_filter) {
-  _filter.addEventListener('click', e => {
-    const btn = e.target.closest('.period-btn');
-    if (!btn) return;
-    _filter.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    load(btn.dataset.period);
+// Wire up period filter buttons (the bar is sticky — see .txn-filter-sticky
+// in vendor.css — so it stays visible without needing a second copy further
+// down the page).
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.period-btn');
+  if (!btn) return;
+  const period = btn.dataset.period;
+  document.querySelectorAll('.period-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.period === period);
   });
-}
+  load(period);
+});
 
 load();

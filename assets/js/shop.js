@@ -173,10 +173,10 @@ if (sortSel) sortSel.addEventListener('change', () => { activeSort = sortSel.val
 
 if (pillsLeftBtn)  pillsLeftBtn.addEventListener('click', () => pillsWrap?.scrollBy({ left: -160, behavior: 'smooth' }));
 if (pillsRightBtn) pillsRightBtn.addEventListener('click', () => pillsWrap?.scrollBy({ left: 160, behavior: 'smooth' }));
-if (pillsWrap) pillsWrap.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  pillsWrap.scrollLeft += e.deltaX || e.deltaY;
-}, { passive: false });
+// No wheel takeover on the pills (or the product rows below): a normal
+// vertical mouse wheel always scrolls the page. Sideways scrolling uses the
+// arrow buttons, a touchpad sideways swipe, Shift+wheel or touch — all
+// handled natively by the browser since the containers are overflow-x:auto.
 
 // ── Sort ───────────────────────────────────────────────────
 function sorted(list) {
@@ -269,7 +269,83 @@ function renderBrowseMode() {
       track.scrollBy({ left: -600, behavior: 'smooth' }));
     row.querySelector('.arrow-right')?.addEventListener('click', () =>
       track.scrollBy({ left: 600, behavior: 'smooth' }));
+
+    setupRowScrollHint(row, track);
   });
+}
+
+// ── "Shift + scroll" hint ──────────────────────────────────
+// Mouse users often don't know Shift+wheel scrolls a row sideways. Every
+// time the pointer rests ~1s on a row that has more products off-screen,
+// a small label appears right beside the pointer (styled like the sticky
+// bar) and follows it while it moves over the row. Gone the moment they
+// scroll, leave the row or scroll it sideways; it comes back on the next
+// pause. Desktop mouse/touchpad only — touch screens swipe natively.
+const ROW_HINT_DELAY_MS = 1000;
+let rowHintEl = null;
+let rowHintPointer = { x: 0, y: 0 };
+
+function rowHintAllowed() {
+  try { return window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch { return false; }
+}
+
+function getRowHint() {
+  if (rowHintEl) return rowHintEl;
+  rowHintEl = document.createElement('div');
+  rowHintEl.className = 'shop-row-hint';
+  rowHintEl.setAttribute('aria-hidden', 'true');
+  rowHintEl.innerHTML = '<kbd>Shift</kbd> + scroll to see more →';
+  document.body.appendChild(rowHintEl);
+  return rowHintEl;
+}
+
+// Just below-right of the pointer, kept inside the window.
+function placeRowHint() {
+  const el = getRowHint();
+  const pad = 8;
+  let x = rowHintPointer.x + 16;
+  let y = rowHintPointer.y + 20;
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  if (x + w > window.innerWidth - pad) x = rowHintPointer.x - w - 12;
+  if (y + h > window.innerHeight - pad) y = rowHintPointer.y - h - 12;
+  el.style.left = `${Math.max(pad, x)}px`;
+  el.style.top = `${Math.max(pad, y)}px`;
+}
+
+function setupRowScrollHint(row, track) {
+  const outer = row.querySelector('.shop-row-outer');
+  if (!outer || !track) return;
+
+  let timer = null;
+  let visible = false;
+
+  const hide = () => {
+    clearTimeout(timer);
+    timer = null;
+    if (visible) { getRowHint().classList.remove('is-visible'); visible = false; }
+  };
+  const arm = () => {
+    clearTimeout(timer);
+    if (track.scrollWidth <= track.clientWidth + 4 || !rowHintAllowed()) return;
+    timer = setTimeout(() => {
+      placeRowHint();
+      getRowHint().classList.add('is-visible');
+      visible = true;
+    }, ROW_HINT_DELAY_MS);
+  };
+
+  outer.addEventListener('mouseenter', (e) => { rowHintPointer = { x: e.clientX, y: e.clientY }; arm(); });
+  outer.addEventListener('mouseleave', hide);
+  outer.addEventListener('mousemove', (e) => {
+    rowHintPointer = { x: e.clientX, y: e.clientY };
+    if (visible) placeRowHint(); // follow the pointer while shown
+    else arm();                  // still moving → restart the pause timer
+  });
+  // Any wheel/scroll hides it (never blocks the scroll itself).
+  outer.addEventListener('wheel', hide, { passive: true });
+  window.addEventListener('scroll', hide, { passive: true });
+  outer.querySelectorAll('.shop-row-arrow').forEach((btn) => btn.addEventListener('click', hide));
 }
 
 // ── Filter → render pipeline ───────────────────────────────
@@ -343,6 +419,8 @@ async function loadProducts() {
 
   // Ensure categoryList is loaded before rendering browse rows
   if (pillsReady) await pillsReady;
+
+  if (window.S4L_CURRENCY_READY) await window.S4L_CURRENCY_READY;
 
   applyFilters();
 }

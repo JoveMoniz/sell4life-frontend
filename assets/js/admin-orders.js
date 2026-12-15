@@ -16,6 +16,7 @@ function authFetch(url, opts = {}) {
 let currentPage = 1;
 let currentQuery = '';
 let currentStatus = 'all';
+let currentPeriod = 'all';
 
 let searchInput;
 let searchTimer;
@@ -86,6 +87,7 @@ async function loadOrders(page = 1, q = '', status = 'all') {
   let url = `${API}/admin/orders?page=${page}`;
   if (q) url += `&q=${encodeURIComponent(q)}`;
   if (status !== 'all') url += `&status=${status}`;
+  if (currentPeriod !== 'all') url += `&period=${currentPeriod}`;
 
   const tbody = document.getElementById('ordersTable');
   tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#6b7280">Loading…</td></tr>';
@@ -94,6 +96,7 @@ async function loadOrders(page = 1, q = '', status = 'all') {
     const res = await authFetch(url, { signal: searchController.signal });
 
     if (res.status === 401 || res.status === 403) {
+      localStorage.setItem('postLoginRedirect', window.location.pathname + window.location.search);
       window.location.href = '/account/admin/signin.html';
       return;
     }
@@ -138,7 +141,7 @@ async function loadOrders(page = 1, q = '', status = 'all') {
       d.status !== 'won' && d.status !== 'charge_refunded' && d.status !== 'warning_closed'
     );
     const disputeBadge = activeDisputes.length
-      ? `<span class="dispute-badge" title="Chargeback: ${activeDisputes[0].status}">⚠ dispute</span>`
+      ? `<span class="dispute-badge" title="Chargeback: ${activeDisputes[0].status}"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg> dispute</span>`
       : '';
 
     tr.innerHTML = `
@@ -159,12 +162,14 @@ async function loadOrders(page = 1, q = '', status = 'all') {
   }
 </td>
 
-<td>£${Number(order.total || 0).toFixed(2)}</td>
+<td>${
+  order.chargeCurrency && order.chargeCurrency !== 'GBP'
+    ? `${order.displayCurrencySymbol || '$'}${Number(order.chargeAmount || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${order.chargeCurrency} <span style="color:#6b7280;font-size:0.85em">(£${Number(order.total || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>`
+    : `£${Number(order.total || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}</td>
 
 <td>
-  <span class="status status-${order.status.toLowerCase()}">
-    ${order.status}
-  </span>
+  ${window.s4lStatusBadge ? window.s4lStatusBadge(order.status) : order.status}
 </td>
 
 <td>
@@ -187,6 +192,12 @@ async function loadOrders(page = 1, q = '', status = 'all') {
 
     renderPagination(data.page, data.totalPages);
     initGoodwillTimers();
+
+    const countEl = document.getElementById('filterCount');
+    if (countEl) {
+      const n = data.totalOrders ?? 0;
+      countEl.textContent = `${n} order${n === 1 ? '' : 's'}`;
+    }
   } catch (err) {
     if (err.name === 'AbortError') return;
     tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#e53e3e">Failed to load orders.</td></tr>';
@@ -250,7 +261,7 @@ function renderPagination(current, total) {
 /* =================================
    TABLE CLICK HANDLER (FINAL CLEAN)
 ================================= */
-document.getElementById('ordersTable').addEventListener('click', (e) => {
+document.getElementById('ordersTable').addEventListener('click', async (e) => {
   // ===============================
   // LET LINKS WORK
   // ===============================
@@ -265,6 +276,13 @@ document.getElementById('ordersTable').addEventListener('click', (e) => {
   if (statusBtn) {
     const orderId = statusBtn.dataset.id;
     const newStatus = statusBtn.dataset.status;
+
+    if (newStatus === 'Cancelled') {
+      const confirmed = await window.showConfirm(
+        'Force cancel this order?\n\nThis schedules a refund if the order was paid and cannot be undone.'
+      );
+      if (!confirmed) return;
+    }
 
     updateOrderStatus(orderId, newStatus);
     return;
@@ -347,12 +365,17 @@ document.getElementById('ordersTable').addEventListener('click', (e) => {
       ? `<strong>${name}</strong> <strong style="font-family:monospace;font-size:0.72rem;color:#6b7280">${shortVId}</strong>`
       : `<strong style="font-family:monospace;font-size:0.78rem">${shortVId}</strong>`;
     const status = vo.status || 'Pending';
-    const total  = Number(vo.total || 0).toFixed(2);
+    const total  = Number(vo.total || 0);
+    const totalFmt = total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const isIntl = order.chargeCurrency && order.chargeCurrency !== 'GBP';
+    const totalHtml = isIntl
+      ? `<span title="Charged ${order.displayCurrencySymbol || '$'}${(total * (Number(order.chargeToGbpRate) || 1)).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${order.chargeCurrency}" style="cursor:help;border-bottom:1px dotted #9ca3af">£${totalFmt}</span>`
+      : `£${totalFmt}`;
     return `
       <div style="display:inline-flex;align-items:center;gap:6px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:4px 10px;font-size:0.78rem;margin:2px 4px 2px 0">
         ${nameHtml}
-        <span class="status status-${status.toLowerCase().replace(/\s+/g, '-')}" style="font-size:0.72rem">${status}</span>
-        <span style="color:#6b7280">£${total}</span>
+        ${window.s4lStatusBadge ? window.s4lStatusBadge(status) : status}
+        <span style="color:#6b7280">${totalHtml}</span>
       </div>`;
   }).join('');
 
@@ -362,9 +385,10 @@ document.getElementById('ordersTable').addEventListener('click', (e) => {
 
     <div class="inline-status-line">
       <strong>Status</strong>
-      <span class="status status-${backendStatus.toLowerCase()}">
-        ${backendStatus}
-      </span>
+      ${window.s4lStatusBadge ? window.s4lStatusBadge(backendStatus) : backendStatus}
+      ${order.paymentStatus === 'refund_scheduled' && order.refundScheduledAt
+        ? `<span class="refund-timer" data-time="${order.refundScheduledAt}"></span>`
+        : ''}
     </div>
 
     ${vendorChips ? `<div style="margin:6px 0 4px"><strong style="font-size:0.8rem;color:#6b7280">Sellers</strong><div style="margin-top:4px">${vendorChips}</div></div>` : ''}
@@ -396,6 +420,7 @@ document.getElementById('ordersTable').addEventListener('click', (e) => {
 
   detailsRow.appendChild(cell);
   row.after(detailsRow);
+  initRefundTimer(detailsRow);
 
   // ===============================
   // OPEN (SMOOTH + FULL HEIGHT)
@@ -415,6 +440,29 @@ document.getElementById('ordersTable').addEventListener('click', (e) => {
     wrapper.style.height = fullHeight;
   });
 });
+
+/* ======================================================
+   REFUND TIMER — inline row, self-clearing when the row closes
+   (the details row is removed on close/re-open rather than reused,
+   so checking isConnected each tick is simpler than hooking every
+   close path individually).
+====================================================== */
+function initRefundTimer(scopeEl) {
+  const el = scopeEl.querySelector('.refund-timer');
+  if (!el) return;
+
+  const target = new Date(el.dataset.time).getTime();
+
+  const interval = setInterval(() => {
+    if (!el.isConnected) { clearInterval(interval); return; }
+    const diff = target - Date.now();
+    if (diff <= 0) { el.textContent = ' • processing...'; clearInterval(interval); return; }
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    el.textContent = ` • ${h}h ${m}m ${s}s`;
+  }, 1000);
+}
 
 async function updateOrderStatus(orderId, status) {
   try {
@@ -442,13 +490,29 @@ async function updateOrderStatus(orderId, status) {
    FILTERS
 ================================= */
 document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.filter-btn');
+  const btn = e.target.closest('.filter-btn[data-status]');
   if (!btn) return;
 
   currentStatus = btn.dataset.status;
   currentPage = 1;
 
-  document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('.filter-btn[data-status]').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  loadOrders(currentPage, currentQuery, currentStatus);
+});
+
+/* =================================
+   PERIOD FILTER
+================================= */
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.filter-btn[data-period]');
+  if (!btn) return;
+
+  currentPeriod = btn.dataset.period;
+  currentPage = 1;
+
+  document.querySelectorAll('.filter-btn[data-period]').forEach((b) => b.classList.remove('active'));
   btn.classList.add('active');
 
   loadOrders(currentPage, currentQuery, currentStatus);

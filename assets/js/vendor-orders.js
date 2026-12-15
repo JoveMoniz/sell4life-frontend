@@ -9,6 +9,24 @@ function authFetch(url, opts = {}) {
   return fetch(url, { ...opts, credentials: 'include', headers });
 }
 
+// The vendor's own figure shows in their real payout currency (dollar-only
+// for a US vendor, pound-only otherwise — see vendor-currency-display.js).
+// The hover tooltip is separate: what the BUYER was actually charged, which
+// can be a different currency again (e.g. a US vendor selling to a UK
+// buyer) — purely informational context, unrelated to the vendor's own
+// currency preference.
+function gbp(value, order) {
+  const gbpAmount = Number(value) || 0;
+  const text = fmtVendorMoney(gbpAmount, vendorDisplayCurrency);
+  const isInternational = order?.chargeCurrency && order.chargeCurrency !== 'GBP';
+  if (!isInternational) return text;
+  const chargeRate   = Number(order.chargeToGbpRate) || 1;
+  const chargeSymbol = order.displayCurrencySymbol || '$';
+  const chargeAmount = (gbpAmount * chargeRate).toFixed(2);
+  return `<span title="Buyer charged ${chargeSymbol}${chargeAmount} ${order.chargeCurrency}" style="cursor:help;border-bottom:1px dotted #9ca3af">${text}</span>`;
+}
+let vendorDisplayCurrency = null;
+
 let currentStatus = 'all';
 let currentQuery = '';
 let timerInterval;
@@ -23,19 +41,19 @@ const ORDERS_PER_PAGE = 20;
 ====================================================== */
 function getDisplayStatus(o) {
   const payment = (o.paymentStatus || '').toLowerCase();
-  const status = o.status;
+  const badge = window.s4lStatusBadge ? window.s4lStatusBadge(o.status) : o.status;
 
-  if (payment === 'refunded') return `${status} • Refunded`;
-  if (payment === 'partially_refunded') return `${status} • Partial Refund`;
+  if (payment === 'refunded') return `${badge} ${window.s4lRefundBadge ? window.s4lRefundBadge('processed') : '• Refunded'}`;
+  if (payment === 'partially_refunded') return `${badge} ${window.s4lRefundBadge ? window.s4lRefundBadge('partially_refunded') : '• Partial Refund'}`;
 
   if (payment === 'refund_scheduled' && o.refundScheduledAt) {
     return `
-      ${status} • Refund Scheduled
+      ${badge} ${window.s4lRefundBadge ? window.s4lRefundBadge('scheduled') : '• Refund Scheduled'}
       <span class="refund-timer" data-time="${o.refundScheduledAt}"></span>
     `;
   }
 
-  return status;
+  return badge;
 }
 
 /* ======================================================
@@ -46,6 +64,9 @@ function renderOrderCard(o, vendorId) {
   if (!id) return '';
 
   const displayId = o.shortId || `S4L-${id.slice(0, 10).toUpperCase()}`;
+  const placedAt = o.createdAt
+    ? new Date(o.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '';
 
   const vendorItems = (o.items || []).filter(
     (item) => String(item.vendorId) === String(vendorId)
@@ -106,6 +127,7 @@ function renderOrderCard(o, vendorId) {
           : '-'
       }
     </div>
+    ${placedAt ? `<div class="order-date">${placedAt}</div>` : ''}
   </div>
 
   <span class="order-status">
@@ -119,12 +141,12 @@ function renderOrderCard(o, vendorId) {
   </span>
 
   <div class="order-actions">
-    <a class="btn-view-order" href="/account/vendor/order-details.html?id=${id}">
+    <a class="btn-view-order${hasPendingActions ? ' btn-view-order--action' : ''}" href="/account/vendor/order-details.html?id=${id}">
       ${hasPendingActions ? 'Action needed →' : 'View Details →'}
     </a>
   </div>
 
-  <span class="order-price">£${vendorTotal.toFixed(2)}</span>
+  <span class="order-price">${gbp(vendorTotal, o)}</span>
 
 </div>
 `;
@@ -207,6 +229,7 @@ async function loadVendorOrders(status = 'all', q = '') {
 
   if (!vendorRes.ok) {
     if (vendorRes.status === 401) {
+      localStorage.setItem('postLoginRedirect', window.location.pathname + window.location.search);
       window.location.href = '/account/signin.html';
       return;
     }
@@ -251,8 +274,15 @@ async function loadVendorOrders(status = 'all', q = '') {
 
     const data = await res.json();
     lastOrders = data.orders || [];
+    vendorDisplayCurrency = data.displayCurrency;
     ordersPage = 1;
     renderOrdersPage(1);
+
+    const countEl = document.getElementById('filterCount');
+    if (countEl) {
+      const n = lastOrders.length;
+      countEl.textContent = `${n} order${n === 1 ? '' : 's'}`;
+    }
 
   } catch (err) {
     console.error(err);
