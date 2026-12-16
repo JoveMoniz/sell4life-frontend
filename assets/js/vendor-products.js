@@ -5,6 +5,13 @@
 const IMAGE_BASE = '/assets/images/products/';
 const TIER_RANK_VP = { casual: 1, refurbished: 2, professional: 3, enterprise: 4 };
 const _isPro = (TIER_RANK_VP[localStorage.getItem('s4l_vendorType')] || 1) >= 3;
+// Refurbished+ — bulk edit, Copy, inline price, CSV import. CJ tools stay
+// Professional+ (_isPro) by design.
+const _canBulk = (TIER_RANK_VP[localStorage.getItem('s4l_vendorType')] || 1) >= 2;
+// Refurbished sellers use Free/Charge/Collection shipping, where
+// shipIncluded means "free shipping" — the bulk price tool must never
+// touch it for them, so the markup/+shipping controls are hidden.
+const _simplePriceVP = _canBulk && !_isPro;
 // A casual seller is listing a real secondhand item, not running a
 // professional RRP discount — strikethrough reads as a false "sale price"
 // there, so this list view shows it the same plain "Bought new for X" way
@@ -161,8 +168,8 @@ function showProUpsell() {
   modal.innerHTML = `
     <div style="background:#fff;border-radius:12px;padding:28px 32px;max-width:380px;width:90%;box-shadow:0 20px 40px rgba(0,0,0,.2);text-align:center">
       <div style="margin-bottom:10px"><svg class="s4l-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
-      <h3 style="margin:0 0 10px;font-size:1.1rem">Professional feature</h3>
-      <p style="margin:0 0 20px;color:#4b5563;font-size:0.92rem;line-height:1.5">Bulk pricing tools (£ Price, ± Adjust, Stock) are available on Professional seller accounts. Open a new seller account to unlock this.</p>
+      <h3 style="margin:0 0 10px;font-size:1.1rem">Business seller feature</h3>
+      <p style="margin:0 0 20px;color:#4b5563;font-size:0.92rem;line-height:1.5">Bulk editing tools (£ Price, ± Adjust, Stock, Delivery, Ships to) are available on Refurbished and Professional seller accounts. Open a new seller account to unlock this.</p>
       <div style="display:flex;gap:10px;justify-content:center">
         <button id="pro-upsell-close" style="padding:8px 18px;border:1px solid #d1d5db;border-radius:6px;background:#fff;cursor:pointer;font-size:14px">Not now</button>
         <a href="/account/vendor/create.html" style="padding:8px 18px;border:none;border-radius:6px;background:#0b6b6a;color:#fff;cursor:pointer;font-size:14px;font-weight:600;text-decoration:none;display:inline-block">Open a Seller Account</a>
@@ -300,7 +307,7 @@ function priceCell(p, id) {
     foreign = abroad.map((c) => ` <span class="vp-usd-equiv">/ ${c.symbol}${(gbp * c.rate).toFixed(2)}</span>`).join('');
   }
 
-  if (!_isPro) return `<span class="price">${homeSymbol}${shown}</span>${foreign}`;
+  if (!_canBulk) return `<span class="price">${homeSymbol}${shown}</span>${foreign}`;
   return `<span class="vp-price-edit-wrap" title="Click to edit price">
     <span class="vp-price-currency">${homeSymbol}</span><input type="number" class="vp-price-edit" data-id="${id}" data-orig="${shown}" value="${shown}" step="0.01" min="0.01" draggable="false" />
   </span>${foreign}`;
@@ -347,7 +354,7 @@ function renderCard(p) {
       <div class="vendor-product-actions">
         <a href="/account/vendor/edit-product.html?id=${id}" class="btn-edit" draggable="false">Edit</a>
         <a href="${window.s4lProductUrl(p)}" class="btn-view-store" target="_blank" rel="noopener" draggable="false">View</a>
-        ${_isPro ? `<button class="btn-duplicate" data-id="${id}" title="Duplicate as draft">Copy</button>` : ''}
+        ${_canBulk ? `<button class="btn-duplicate" data-id="${id}" title="Duplicate as draft">Copy</button>` : ''}
         ${p.archived
           ? `<button class="btn-unarchive" data-id="${id}">Unarchive</button>`
           : `<button class="btn-coming-soon-toggle${p.comingSoon ? ' is-coming-soon' : ''}" data-id="${id}" title="${p.comingSoon ? 'Click to unblock — Coming Soon is ON' : 'Click to enable Coming Soon'}"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
@@ -398,7 +405,7 @@ function renderListRow(p) {
       <div class="vp-list-actions">
         <a href="/account/vendor/edit-product.html?id=${id}" class="btn-edit" draggable="false">Edit</a>
         <a href="${window.s4lProductUrl(p)}" class="btn-view-store" target="_blank" rel="noopener" draggable="false">View</a>
-        ${_isPro ? `<button class="btn-duplicate" data-id="${id}" title="Duplicate as draft">Copy</button>` : ''}
+        ${_canBulk ? `<button class="btn-duplicate" data-id="${id}" title="Duplicate as draft">Copy</button>` : ''}
         ${p.archived
           ? `<button class="btn-unarchive" data-id="${id}">Unarchive</button>`
           : `<button class="btn-coming-soon-toggle${p.comingSoon ? ' is-coming-soon' : ''}" data-id="${id}" title="${p.comingSoon ? 'Disable Coming Soon' : 'Enable Coming Soon'}"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> ${p.comingSoon ? 'Unblock' : 'Coming Soon'}</button>
@@ -1709,7 +1716,8 @@ function refillBulkPanel() {
     const inclShip    = document.getElementById('vp-bulk-incl-ship');
     const selectedProducts = [..._selected]
       .map(id => _allProducts.find(x => (x._id || x.id) === id)).filter(Boolean);
-    if (inclShip) {
+    if (inclShip && _simplePriceVP) inclShip.checked = false;
+    else if (inclShip) {
       inclShip.checked = _bulkShipOverride !== null
         ? _bulkShipOverride
         : selectedProducts.every(p => p.shipIncluded);
@@ -1777,7 +1785,7 @@ function refillBulkPanel() {
 }
 
 document.getElementById('btn-bulk-price')?.addEventListener('click', () => {
-  if (!_isPro) { showProUpsell(); return; }
+  if (!_canBulk) { showProUpsell(); return; }
   const panel      = document.getElementById('vp-bulk-edit-panel');
   const label      = document.getElementById('vp-bulk-edit-label');
   const flatInput  = document.getElementById('vp-bulk-edit-value');
@@ -1794,13 +1802,21 @@ document.getElementById('btn-bulk-price')?.addEventListener('click', () => {
   if (scopeWrap) scopeWrap.style.display = 'none';
   if (panel) { panel.hidden = false; panel.dataset.mode = 'markup'; }
   _bulkLastEdited = 'markup';
+  if (_simplePriceVP && markupWrap) {
+    // Price only: hide Markup / % / + shipping, keep the £ price box.
+    const kids = [...markupWrap.children];
+    const priceEl = document.getElementById('vp-bulk-price');
+    kids.forEach(k => { if (k !== priceEl && !k.textContent.includes('£')) k.style.display = 'none'; });
+    _bulkLastEdited = 'price';
+  }
   refillBulkPanel();
+  if (_simplePriceVP) { const pe = document.getElementById('vp-bulk-price'); pe?.focus(); pe?.select(); return; }
   markupInput?.focus();
   markupInput?.select();
 });
 
 document.getElementById('btn-bulk-adjust')?.addEventListener('click', () => {
-  if (!_isPro) { showProUpsell(); return; }
+  if (!_canBulk) { showProUpsell(); return; }
   const panel       = document.getElementById('vp-bulk-edit-panel');
   const label       = document.getElementById('vp-bulk-edit-label');
   const flatInput   = document.getElementById('vp-bulk-edit-value');
@@ -1822,7 +1838,7 @@ document.getElementById('btn-bulk-adjust')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-bulk-stock')?.addEventListener('click', () => {
-  if (!_isPro) { showProUpsell(); return; }
+  if (!_canBulk) { showProUpsell(); return; }
   const panel      = document.getElementById('vp-bulk-edit-panel');
   const label      = document.getElementById('vp-bulk-edit-label');
   const flatInput  = document.getElementById('vp-bulk-edit-value');
@@ -1843,7 +1859,7 @@ document.getElementById('btn-bulk-stock')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-bulk-delivery')?.addEventListener('click', () => {
-  if (!_isPro) { showProUpsell(); return; }
+  if (!_canBulk) { showProUpsell(); return; }
   const panel       = document.getElementById('vp-bulk-edit-panel');
   const label       = document.getElementById('vp-bulk-edit-label');
   const flatInput   = document.getElementById('vp-bulk-edit-value');
@@ -1865,7 +1881,7 @@ document.getElementById('btn-bulk-delivery')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-bulk-shipping-scope')?.addEventListener('click', () => {
-  if (!_isPro) { showProUpsell(); return; }
+  if (!_canBulk) { showProUpsell(); return; }
   const panel       = document.getElementById('vp-bulk-edit-panel');
   const label       = document.getElementById('vp-bulk-edit-label');
   const flatInput   = document.getElementById('vp-bulk-edit-value');
@@ -2138,7 +2154,8 @@ document.getElementById('btn-bulk-edit-apply')?.addEventListener('click', async 
     let successCount = 0;
     try {
       await Promise.all(updates.map(async ({ id, price, markupPct: mu }) => {
-        const body = { ids: [id], price, shipIncluded: !!(inclShip?.checked) };
+        const body = { ids: [id], price };
+        if (!_simplePriceVP) body.shipIncluded = !!(inclShip?.checked);
         if (mu != null) body.markupPct = mu;
         const res = await fetch(`${window.API_BASE}/products/bulk`, {
           method: 'PATCH',
@@ -2150,7 +2167,7 @@ document.getElementById('btn-bulk-edit-apply')?.addEventListener('click', async 
           throw new Error(data.error || `HTTP ${res.status}`);
         }
         const p = _allProducts.find(x => (x._id || x.id) === id);
-        if (p) { p.price = price; p.shipIncluded = !!(inclShip?.checked); if (mu != null) p.markupPct = mu; }
+        if (p) { p.price = price; if (!_simplePriceVP) p.shipIncluded = !!(inclShip?.checked); if (mu != null) p.markupPct = mu; }
         successCount++;
       }));
 
@@ -2210,14 +2227,14 @@ document.getElementById('btn-bulk-edit-apply')?.addEventListener('click', async 
         const res = await fetch(`${window.API_BASE}/products/bulk`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ ids: [id], price, shipIncluded: !!(inclShip?.checked), markupPct: mu }),
+          body: JSON.stringify(_simplePriceVP ? { ids: [id], price, markupPct: mu } : { ids: [id], price, shipIncluded: !!(inclShip?.checked), markupPct: mu }),
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || `HTTP ${res.status}`);
         }
         const p = _allProducts.find(x => (x._id || x.id) === id);
-        if (p) { p.price = price; p.shipIncluded = !!(inclShip?.checked); p.markupPct = mu; }
+        if (p) { p.price = price; if (!_simplePriceVP) p.shipIncluded = !!(inclShip?.checked); p.markupPct = mu; }
         successCount++;
       }));
 
@@ -2787,7 +2804,8 @@ function downloadCsvTemplate() {
 const csvBtn   = document.getElementById('btn-import-csv');
 const csvInput = document.getElementById('csv-file-input');
 
-if (csvBtn && csvInput) {
+if (csvBtn && !_canBulk) csvBtn.hidden = true;
+if (csvBtn && csvInput && _canBulk) {
   csvBtn.addEventListener('click', () => csvInput.click());
 
   csvInput.addEventListener('change', async () => {
