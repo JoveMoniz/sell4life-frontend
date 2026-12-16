@@ -565,14 +565,7 @@ async function loadOrder() {
           );
         }
 
-        if (returnSt === 'approved' && item.cjDisputeStatus === 'opened') {
-          actionBtns.push(
-            `<button disabled title="Waiting for CJ's dispute decision"
-              style="padding:3px 8px;background:#e5e7eb;color:#6b7280;border:none;border-radius:4px;cursor:not-allowed;font-size:0.75rem">
-              Mark Returned — waiting for CJ decision
-            </button>`
-          );
-        } else if (returnSt === 'approved') {
+        if (returnSt === 'approved') {
           const approvedQty = Number(item.returnApprovedQuantity || qty);
           const retQty      = Number(item.returnQuantity || 0);
           const remainingQty = Math.max(1, approvedQty - retQty);
@@ -587,6 +580,7 @@ async function loadOrder() {
               data-item-id="${item._id}"
               data-item-name="${(item.name || '').replace(/"/g, '&quot;')}"
               data-amount="${price * remainingQty}"
+              data-dispute-open="${item.cjDisputeStatus === 'opened' ? 1 : 0}"
               data-qty="${remainingQty}"
               style="padding:3px 8px;background:#111;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.75rem">
               Mark Returned
@@ -1075,6 +1069,9 @@ document.addEventListener('click', async (e) => {
     const mrQty  = Number(markReturnedBtn.dataset.qty);
     const mrName = markReturnedBtn.dataset.itemName || 'this item';
     const reason = await showPrompt(
+      (markReturnedBtn.dataset.disputeOpen === '1'
+        ? `⚠ The CJ dispute for this item is still open — CJ hasn't decided yet.\nOnly continue if the item has PHYSICALLY ARRIVED BACK.\n\n`
+        : '') +
       `Mark "${escHtml(mrName)}" ×${mrQty} as returned (condition: ${escHtml(condition)})?\n\n` +
       `A refund of about ${gbpText(markReturnedBtn.dataset.amount)} will be sent to the buyer automatically in 24 hours. You can cancel it until then.\n\n` +
       `Reason (required):`,
