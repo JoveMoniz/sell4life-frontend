@@ -628,7 +628,19 @@ document.addEventListener('click', (e) => {
   const detail = document.querySelector(`.an-session-detail[data-i="${btn.dataset.i}"]`);
   if (!detail) return;
   detail.hidden = !detail.hidden;
-  btn.textContent = detail.hidden ? 'Details' : 'Hide';
+  btn.textContent = detail.hidden ? 'Details' : 'Close';
+  btn.closest('tr')?.classList.toggle('an-session-open', !detail.hidden);
+});
+
+// Click anywhere on a session row = press its Details/Close button.
+document.addEventListener('click', (e) => {
+  if (e.target.closest('a, button, input, select, textarea, label')) return;
+  const row = e.target.closest('tr');
+  const btn = row?.querySelector(':scope > td > .an-session-toggle');
+  if (!btn) return;
+  const sel = window.getSelection && window.getSelection();
+  if (sel && String(sel).trim() && row.contains(sel.anchorNode)) return;
+  btn.click();
 });
 
 async function loadSessions(period) {

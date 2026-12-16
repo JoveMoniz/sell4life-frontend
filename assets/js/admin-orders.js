@@ -146,9 +146,9 @@ async function loadOrders(page = 1, q = '', status = 'all') {
 
     tr.innerHTML = `
 <td>
-  <button class="quick-search-id" data-id="${cleanId}">
+  <a class="order-id-link" href="/account/admin/order-details.html?id=${realId}" data-s4l-hint="Go to order details →">
     ${displayId}
-  </button>
+  </a>
   ${disputeBadge}
 </td>
 
