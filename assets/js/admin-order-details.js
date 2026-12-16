@@ -565,7 +565,14 @@ async function loadOrder() {
           );
         }
 
-        if (returnSt === 'approved') {
+        if (returnSt === 'approved' && item.cjDisputeStatus === 'opened') {
+          actionBtns.push(
+            `<button disabled title="Waiting for CJ's dispute decision"
+              style="padding:3px 8px;background:#e5e7eb;color:#6b7280;border:none;border-radius:4px;cursor:not-allowed;font-size:0.75rem">
+              Mark Returned — waiting for CJ decision
+            </button>`
+          );
+        } else if (returnSt === 'approved') {
           const approvedQty = Number(item.returnApprovedQuantity || qty);
           const retQty      = Number(item.returnQuantity || 0);
           const remainingQty = Math.max(1, approvedQty - retQty);
@@ -578,6 +585,8 @@ async function loadOrder() {
             </select>`,
             `<button class="mark-returned-btn"
               data-item-id="${item._id}"
+              data-item-name="${(item.name || '').replace(/"/g, '&quot;')}"
+              data-amount="${price * remainingQty}"
               data-qty="${remainingQty}"
               style="padding:3px 8px;background:#111;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.75rem">
               Mark Returned
@@ -604,6 +613,8 @@ async function loadOrder() {
                 Processing…
               </button>`
             );
+          } else if (item.refundStatus === 'scheduled') {
+            // shown in the scheduled-refund box below; no manual refund meanwhile
           } else if (showRefund) {
             actionBtns.push(
               `<button class="refund-item-btn"
@@ -713,6 +724,19 @@ async function loadOrder() {
               <button class="btn-cancel-admin-goodwill" data-item-id="${item._id}"
                 style="display:block;margin-top:4px;padding:3px 8px;background:#fff;border:1px solid #b91c1c;color:#b91c1c;border-radius:4px;cursor:pointer;font-size:0.72rem">
                 Cancel
+              </button>
+            </div>`);
+        }
+
+        if (item.returnRefundScheduled && item.refundStatus === 'scheduled') {
+          actionBtns.push(`
+            <div style="margin-top:4px;padding:6px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;font-size:0.72rem;color:#92400e;min-width:200px">
+              Refund of ${gbp(price * Number(item.returnRefundQty || 0))} scheduled —
+              <strong class="goodwill-countdown" data-time="${item.refundScheduledAt}"></strong>
+              <div style="font-size:0.68rem;color:#a16207;margin-top:2px">Executes ${new Date(item.refundScheduledAt).toLocaleString()}${item.refundReason ? ` · Reason: ${escHtml(item.refundReason)}` : ''}</div>
+              <button class="btn-cancel-return-refund" data-item-id="${item._id}"
+                style="display:block;margin-top:4px;padding:3px 8px;background:#fff;border:1px solid #b91c1c;color:#b91c1c;border-radius:4px;cursor:pointer;font-size:0.72rem">
+                Cancel refund
               </button>
             </div>`);
         }
@@ -991,6 +1015,7 @@ document.addEventListener('click', async (e) => {
   /* --- Approve return --- */
   const approveBtn = e.target.closest('.approve-return-btn');
   if (approveBtn) {
+    if (!(await showConfirm(`Approve this return (×${approveBtn.dataset.qty})? The buyer will be told to send the item back.`))) return;
     approveBtn.disabled = true;
     approveBtn.textContent = '...';
     try {
@@ -1027,18 +1052,43 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  /* --- Cancel scheduled return refund --- */
+  const cancelRetRefundBtn = e.target.closest('.btn-cancel-return-refund');
+  if (cancelRetRefundBtn) {
+    if (!(await showConfirm('Cancel this scheduled refund? The buyer will NOT be refunded unless you refund manually later.'))) return;
+    cancelRetRefundBtn.disabled = true;
+    try {
+      const res = await authFetch(`${API_BASE}/admin/orders/${orderId}/items/${cancelRetRefundBtn.dataset.itemId}/return-refund/cancel`, { method: 'PATCH' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { await showAlert(data.error || 'Failed to cancel'); return; }
+      loadOrder();
+    } catch (err) { showAlert('Something went wrong'); }
+    finally { cancelRetRefundBtn.disabled = false; }
+    return;
+  }
+
   /* --- Mark returned --- */
   const markReturnedBtn = e.target.closest('.mark-returned-btn');
   if (markReturnedBtn) {
     const td        = markReturnedBtn.closest('td');
     const condition = td?.querySelector('.mark-returned-condition')?.value || 'used';
+    const mrQty  = Number(markReturnedBtn.dataset.qty);
+    const mrName = markReturnedBtn.dataset.itemName || 'this item';
+    const reason = await showPrompt(
+      `Mark "${escHtml(mrName)}" ×${mrQty} as returned (condition: ${escHtml(condition)})?\n\n` +
+      `A refund of about ${gbpText(markReturnedBtn.dataset.amount)} will be sent to the buyer automatically in 24 hours. You can cancel it until then.\n\n` +
+      `Reason (required):`,
+      'e.g. item received back at warehouse'
+    );
+    if (reason === null) return;
+    if (!reason.trim()) { await showAlert('A reason is required — nothing was changed.'); return; }
     markReturnedBtn.disabled = true;
     markReturnedBtn.textContent = '...';
     try {
       const res = await authFetch(
         `${API_BASE}/admin/orders/${orderId}/items/${markReturnedBtn.dataset.itemId}/mark-returned`,
         { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ quantity: Number(markReturnedBtn.dataset.qty), condition }) }
+          body: JSON.stringify({ quantity: mrQty, condition, reason: reason.trim() }) }
       );
       const data = await res.json();
       if (!res.ok) { await showAlert(data.error || 'Failed'); return; }
