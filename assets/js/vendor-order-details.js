@@ -251,6 +251,7 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
           </select>
           <button class="vendor-item-btn"
             data-type="Returned" data-order-id="${id}" data-item-id="${a.itemId}" data-qty="${remainingQty}"
+            data-amount="${(Number(item.price || 0) * remainingQty).toFixed(2)}" data-item-name="${escHtml(item.name || 'this item')}"
             style="padding:5px 12px;background:#111;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.82rem">
             Mark Returned
           </button>
@@ -949,6 +950,25 @@ document.addEventListener('click', async (e) => {
       if (sel) condition = sel.value;
     }
 
+    // Guard every action that moves money or decides a return.
+    if (type === 'Returned') {
+      const name = escHtml(itemBtn.dataset.itemName || 'this item');
+      const confirmed = await showConfirm(
+        `Mark "${name}" ×${qty} as returned (condition: ${condition})?\n\n` +
+        `This will refund about ${gbpText(itemBtn.dataset.amount)} to the customer straight away and cannot be undone.\n\n` +
+        `Only continue if the item has PHYSICALLY ARRIVED BACK with you.`
+      );
+      if (!confirmed) return;
+    }
+    if (type === 'Return Approved') {
+      const confirmed = await showConfirm(`Approve this return (×${qty})?\n\nThe customer will be told to send the item back. They are refunded once you mark it returned.`);
+      if (!confirmed) return;
+    }
+    if (type === 'Return Rejected') {
+      const confirmed = await showConfirm('Reject this return request?\n\nThe customer will be told the return was refused and will not be refunded.');
+      if (!confirmed) return;
+    }
+
     itemBtn.disabled = true;
     itemBtn.textContent = 'Updating...';
 
@@ -968,6 +988,7 @@ document.addEventListener('click', async (e) => {
   if (retryRefundBtn) {
     const oid    = retryRefundBtn.dataset.orderId;
     const itemId = retryRefundBtn.dataset.itemId;
+    if (!(await showConfirm('Retry this refund now?\n\nThe customer will be sent the refund again. Only continue if you are sure the earlier attempt did not go through.'))) return;
     retryRefundBtn.disabled = true;
     retryRefundBtn.textContent = 'Retrying...';
     try {
@@ -1072,6 +1093,11 @@ document.addEventListener('click', async (e) => {
   if (orderBtn) {
     const type = orderBtn.dataset.type;
     const oid  = orderBtn.dataset.orderId;
+
+    if (type === 'Cancelled') {
+      const confirmed = await showConfirm('Cancel this whole order?\n\nAll your unshipped items in it will be cancelled and the customer will be refunded. This cannot be undone.');
+      if (!confirmed) return;
+    }
 
     orderBtn.disabled = true;
     orderBtn.textContent = 'Updating...';
