@@ -955,6 +955,7 @@ document.addEventListener('click', async (e) => {
   const retryCjBtn = e.target.closest('.btn-retry-cj-cancel');
   if (retryCjBtn) {
     const itemId = retryCjBtn.dataset.itemId;
+    if (!(await showConfirm('Retry cancelling this item with CJ now?\n\nIf CJ accepts the cancellation, the customer is refunded automatically.'))) return;
     retryCjBtn.disabled = true;
     retryCjBtn.textContent = 'Retrying…';
     try {
@@ -1644,6 +1645,7 @@ if (cjTestUsShippingBtn) {
 ================================ */
 if (cancelRefundBtn) {
   cancelRefundBtn.addEventListener('click', async () => {
+    if (!(await showConfirm('Cancel the scheduled refund for this order?\n\nThe customer will NOT be refunded unless someone refunds manually later.'))) return;
     try {
       cancelRefundBtn.disabled    = true;
       cancelRefundBtn.textContent = 'Cancelling...';
