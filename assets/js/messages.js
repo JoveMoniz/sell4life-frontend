@@ -80,6 +80,12 @@
   // ── Render thread ───────────────────────────────────────────
   function renderThread(convo, myId) {
     const bubbles = convo.messages.map(m => {
+      if (m.type === 'system' || m.senderRole === 'system') {
+        return `<div class="msg-bubble-wrap system">
+        <div class="msg-bubble">${escHtml(m.body)}</div>
+        <div class="msg-bubble-time">Sell4Life · ${fmt(m.createdAt)}</div>
+      </div>`;
+      }
       const mine = String(m.sender) === myId || m.senderRole === 'buyer';
       if (m.type === 'offer') {
         return `<div class="msg-bubble-wrap ${mine ? 'mine' : 'theirs'}">${renderOfferCard(m, mine)}</div>`;

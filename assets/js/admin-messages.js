@@ -55,6 +55,12 @@
 
   function renderThread(convo) {
     const bubbles = convo.messages.map(m => {
+      if (m.type === 'system' || m.senderRole === 'system') {
+        return `<div class="msg-bubble-wrap system">
+        <div class="msg-bubble">${escHtml(m.body)}</div>
+        <div class="msg-bubble-time">Sell4Life · ${fmt(m.createdAt)}</div>
+      </div>`;
+      }
       const fromVendor = m.senderRole === 'vendor';
       const who = fromVendor ? escHtml(convo.vendorName || 'Seller') : escHtml(convo.buyerName || 'Buyer');
       if (m.type === 'offer') {
