@@ -309,6 +309,57 @@ button {
   margin-bottom: 6px;
 }
 
+/* Fold-away filter groups (admin Orders). Desktop: looks like the plain
+   label and the buttons always show. Phones: one row per group showing
+   the current choice; tap to open. */
+.s4l-fold-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: default;
+}
+.s4l-fold-value,
+.s4l-fold-caret { display: none; }
+
+@media (max-width: 640px) {
+  .filter-group.s4l-fold { padding: 4px 12px; }
+  .s4l-fold-toggle {
+    cursor: pointer;
+    min-height: 48px;
+    margin: 0;
+    font-size: 12px;
+  }
+  .s4l-fold-value {
+    display: inline-block;
+    margin-left: auto;
+    padding: 7px 14px;
+    border-radius: 8px;
+    background: #111827;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .s4l-fold-period .s4l-fold-value { background: #0b6b6a; }
+  .s4l-fold-value.danger { background: #b91c1c; }
+  .s4l-fold-caret {
+    display: inline-block;
+    font-size: 14px;
+    color: #6b7280;
+    transition: transform 0.15s;
+  }
+  .s4l-fold.open .s4l-fold-caret { transform: rotate(180deg); }
+  .s4l-fold:not(.open) .admin-status-filters { display: none; }
+  .s4l-fold.open .admin-status-filters { margin: 4px 0 10px; }
+}
+
 .filter-count {
   margin-top: 8px;
   font-size: 13px;

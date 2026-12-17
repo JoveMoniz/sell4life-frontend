@@ -10,7 +10,7 @@
     <title>Admin Orders | Sell4Life</title>
 
     <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
-    <link rel="stylesheet" href="/assets/css/admin.css?v=20261210b" />
+    <link rel="stylesheet" href="/assets/css/admin.css?v=20261217a" />
     <link rel="stylesheet" href="/assets/css/order-status.css?v=20260905a" />
     <style>#logoutBtn { padding: 5px 10px; font-size: 12px; font-weight: 500; }</style>
   </head>
@@ -48,8 +48,12 @@
           <div id="autocompleteResults" class="autocomplete-results"></div>
         </div>
 
-        <div class="filter-group">
-          <div class="filter-group-label">Status</div>
+        <div class="filter-group s4l-fold">
+          <button type="button" class="filter-group-label s4l-fold-toggle" aria-expanded="false">
+            <span>Status</span>
+            <span class="s4l-fold-value"></span>
+            <span class="s4l-fold-caret" aria-hidden="true">▾</span>
+          </button>
           <div class="admin-status-filters">
             <button class="filter-btn active" data-status="all">All</button>
 
@@ -67,8 +71,12 @@
           </div>
         </div>
 
-        <div class="filter-group">
-          <div class="filter-group-label">Period</div>
+        <div class="filter-group s4l-fold s4l-fold-period">
+          <button type="button" class="filter-group-label s4l-fold-toggle" aria-expanded="false">
+            <span>Period</span>
+            <span class="s4l-fold-value"></span>
+            <span class="s4l-fold-caret" aria-hidden="true">▾</span>
+          </button>
           <div class="admin-status-filters">
             <button class="filter-btn active" data-period="all">All Time</button>
             <button class="filter-btn" data-period="today">Today</button>
@@ -81,6 +89,34 @@
         </div>
 
         <div id="filterCount" class="filter-count"></div>
+
+        <script>
+          // Phones: Status / Period fold into one row each, showing the
+          // current choice. Tap to open; picking a filter folds it back.
+          (function () {
+            var mq = window.matchMedia('(max-width: 640px)');
+            document.querySelectorAll('.s4l-fold').forEach(function (g) {
+              var t = g.querySelector('.s4l-fold-toggle');
+              var v = g.querySelector('.s4l-fold-value');
+              function sync() {
+                var a = g.querySelector('.filter-btn.active');
+                if (a) { v.textContent = a.textContent.trim(); v.classList.toggle('danger', a.classList.contains('danger')); }
+              }
+              function close() { g.classList.remove('open'); t.setAttribute('aria-expanded', 'false'); }
+              sync();
+              t.addEventListener('click', function () {
+                if (!mq.matches) return;
+                var open = g.classList.toggle('open');
+                t.setAttribute('aria-expanded', open ? 'true' : 'false');
+              });
+              g.querySelector('.admin-status-filters').addEventListener('click', function (e) {
+                if (!e.target.closest('.filter-btn')) return;
+                // admin-orders.js marks the new .active on document click — read it after.
+                setTimeout(function () { sync(); close(); }, 0);
+              });
+            });
+          })();
+        </script>
       </div>
     </div>
 
