@@ -169,6 +169,15 @@ async function loadRecentOrders() {
         ? `<span class="refund-badge" data-time="${vendorRefundScheduledAt}"><span class="refund-timer"></span></span>`
         : ''
     }
+    ${(() => {
+      // Item-level scheduled refunds (cancel / return / goodwill / Sell4Life) — 24h, stoppable.
+      const next = (o.items || []).filter(i => String(i.vendorId) === String(vendorId)
+          && i.refundStatus === 'scheduled' && i.refundScheduledAt && (i.returnRefundScheduled || i.goodwillRefund))
+        .sort((a, b) => new Date(a.refundScheduledAt) - new Date(b.refundScheduledAt))[0];
+      return next
+        ? `<span class="refund-badge" data-time="${next.refundScheduledAt}" style="color:#92400e;font-size:0.78rem"> Refund<span class="refund-timer"></span></span>`
+        : '';
+    })()}
   </span>
   <a class="btn-view-order${hasPendingActions ? ' btn-view-order--action' : ''}" href="/account/vendor/order-details.html?id=${id}">
     ${hasPendingActions ? 'Action needed →' : 'View →'}

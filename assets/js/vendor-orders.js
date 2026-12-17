@@ -110,6 +110,14 @@ function renderOrderCard(o, vendorId) {
       Goodwill refund scheduled<span class="refund-timer" data-time="${goodwillItem.refundScheduledAt}"></span>
     </div>` : '';
 
+  // Item-level scheduled refunds (cancel / return / Sell4Life) — 24h, stoppable on the order page.
+  const scheduledItem = vendorItems.filter(i => i.returnRefundScheduled && i.refundStatus === 'scheduled' && i.refundScheduledAt)
+    .sort((a, b) => new Date(a.refundScheduledAt) - new Date(b.refundScheduledAt))[0];
+  const scheduledBadge = scheduledItem ? `
+    <div class="goodwill-badge" style="font-size:0.78rem;color:#92400e;margin-top:2px">
+      Refund scheduled<span class="refund-timer" data-time="${scheduledItem.refundScheduledAt}"></span>
+    </div>` : '';
+
   return `
 <div class="order-row">
 
@@ -138,6 +146,7 @@ function renderOrderCard(o, vendorId) {
       paymentStatus: vendorPaymentStatus,
     })}
     ${goodwillBadge}
+    ${scheduledBadge}
   </span>
 
   <div class="order-actions">
