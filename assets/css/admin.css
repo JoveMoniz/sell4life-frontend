@@ -328,21 +328,41 @@ button {
 .s4l-fold-caret { display: none; }
 
 @media (max-width: 640px) {
-  .filter-group.s4l-fold { padding: 4px 12px; }
+  /* Status + Period side by side; the open one drops to its own full row */
+  .s4l-fold-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+  .s4l-fold-row .filter-group.s4l-fold { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
+  .s4l-fold-row .filter-group.s4l-fold.open { flex-basis: 100%; }
+  /* Side by side there's little width: small label on top, chip below */
+  .s4l-fold-row .s4l-fold-toggle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 3px;
+    padding: 6px 0;
+  }
+  .s4l-fold-row .s4l-fold-toggle > span:first-child { grid-column: 1 / -1; }
+  .s4l-fold-row .s4l-fold-value { margin-left: 0; justify-self: start; }
+  .filter-group.s4l-fold { padding: 2px 8px; }
   .s4l-fold-toggle {
     cursor: pointer;
-    min-height: 48px;
+    min-height: 44px;
     margin: 0;
-    font-size: 12px;
+    gap: 6px;
+    font-size: 11px;
   }
   .s4l-fold-value {
     display: inline-block;
     margin-left: auto;
-    padding: 7px 14px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 6px 10px;
     border-radius: 8px;
     background: #111827;
     color: #fff;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
