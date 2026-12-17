@@ -123,9 +123,16 @@ async function loadOrders(page = 1, q = '', status = 'all') {
     // Goodwill refunds don't change order.paymentStatus (it's item-level), so
     // surface it separately here with its own countdown.
     const goodwillItem = (order.items || []).find((i) => i.goodwillRefund && i.refundStatus === 'scheduled');
-    const goodwillNote = goodwillItem
+    const goodwillNote = (goodwillItem
       ? ` <span class="goodwill-pending-note" style="color:#92400e">+ Goodwill scheduled <span class="refund-timer" data-time="${goodwillItem.refundScheduledAt}"></span></span>`
-      : '';
+      : '') + (() => {
+      // Item-level scheduled refunds (cancel / return / manual) — 24h, stoppable.
+      const next = (order.items || []).filter((i) => i.returnRefundScheduled && i.refundStatus === 'scheduled' && i.refundScheduledAt)
+      .sort((a, b) => new Date(a.refundScheduledAt) - new Date(b.refundScheduledAt))[0];
+      return next
+        ? ` <span class="goodwill-pending-note" style="color:#92400e">+ Refund scheduled <span class="refund-timer" data-time="${next.refundScheduledAt}"></span></span>`
+        : '';
+    })();
 
     const realId = order._id;
 

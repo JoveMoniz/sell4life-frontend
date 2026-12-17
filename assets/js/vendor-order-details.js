@@ -324,6 +324,27 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
       </button>
     </div>` : '';
 
+  // Every person-triggered refund (cancel / return / admin manual) waits 24h
+  // and can be stopped — sellers can't stop Sell4Life's manual refunds or a
+  // cancellation already confirmed with CJ (server enforces the same rule).
+  const itemRefundScheduled = item.returnRefundScheduled && item.refundStatus === 'scheduled';
+  const sellerCanStop = itemRefundScheduled
+    && item.scheduledRefundKind !== 'manual'
+    && !(item.scheduledRefundKind === 'cancel' && item.cjOrderId);
+  const kindLabel = ({ cancel: 'Cancellation', return: 'Return', manual: 'Refund by Sell4Life' })[item.scheduledRefundKind] || 'Return';
+  const scheduledRefundHTML = itemRefundScheduled ? `
+    <div class="s4l-scheduled-refund" style="margin-top:10px;padding:8px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;font-size:0.8rem;color:#92400e;max-width:420px">
+      <strong>Refund of ${gbp(Number(item.scheduledRefundAmount) || price * Number(item.returnRefundQty || 0))}</strong> to the customer in
+      <strong class="goodwill-countdown" data-time="${item.refundScheduledAt}"></strong>
+      <div style="font-size:0.72rem;color:#a16207;margin-top:2px">${kindLabel} · executes ${new Date(item.refundScheduledAt).toLocaleString()}${item.refundReason ? ` · ${escHtml(item.refundReason)}` : ''}</div>
+      ${sellerCanStop ? `
+      <button class="btn-stop-item-refund" data-item-id="${item._id}" data-order-id="${id}" data-kind="${item.scheduledRefundKind || 'return'}"
+        style="margin-top:6px;padding:3px 10px;background:#fff;border:1px solid #b91c1c;color:#b91c1c;border-radius:4px;cursor:pointer;font-size:0.78rem">
+        Stop refund
+      </button>` : `
+      <div style="font-size:0.72rem;margin-top:4px">To change this refund, contact Sell4Life support.</div>`}
+    </div>` : '';
+
   const img = typeof item.image === 'string'
     ? item.image
     : '/assets/images/products/sell4life-placeholder.png';
@@ -435,6 +456,7 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
              </div>`
           : ''}
         ${historyHTML}
+        ${scheduledRefundHTML}
         <div class="order-actions-wrapper" style="margin-top:14px">
           <button class="order-actions-toggle" data-item-id="${item._id}" style="font-size:0.8rem;padding:4px 12px">Actions <span class="oat-caret">▾</span></button>
           <div class="order-actions-menu" id="item-actions-menu-${item._id}">
@@ -596,6 +618,11 @@ async function loadOrder() {
           <div class="refund-info" style="margin:-10px 0 14px;padding:6px 10px;background:#fffbeb;border:1px solid #f59e0b;color:#92400e;border-radius:6px;font-size:0.82rem;display:inline-block">
             Refund scheduled for ${new Date(order.refundScheduledAt).toLocaleString()}
             <span id="refund-timer" data-time="${order.refundScheduledAt}"></span>
+            ${(order.items || []).every(i => String(i.vendorId) === String(vendorId)) && !(order.items || []).some(i => i.cjOrderId && i.status === 'Cancelled') ? `
+            <button class="btn-stop-order-refund" data-order-id="${id}"
+              style="margin-left:8px;padding:2px 10px;background:#fff;border:1px solid #b91c1c;color:#b91c1c;border-radius:4px;cursor:pointer;font-size:0.78rem">
+              Stop refund
+            </button>` : ''}
           </div>` : ''}
         ${disputeHTML}
         ${statusHistoryHTML}
@@ -928,18 +955,18 @@ document.addEventListener('click', async (e) => {
     // visibility into what we already know going in.
     const cjStatus = itemBtn.dataset.cjStatus;
     const cjLine = cjStatus
-      ? `\n\nLast known CJ status: ${cjStatus}. We'll confirm live with CJ before refunding — an already-dispatched item goes to manual review instead of an instant refund.`
+      ? `\n\nLast known CJ status: ${cjStatus}. We'll confirm live with CJ before refunding — an already-dispatched item goes to manual review instead of being refunded.`
       : '';
 
     if (type === 'Vendor Cancel') {
       const amt = itemBtn.dataset.refundPreview;
-      const confirmed = await showConfirm(`Cancel this item?\n\nThis will refund ${gbpText(amt)} to the customer and cannot be undone.\n\nOnly proceed if you are certain you cannot fulfil this item.${cjLine}`);
+      const confirmed = await showConfirm(`Cancel this item?\n\nA refund of ${gbpText(amt)} will be sent to the customer automatically in 24 hours. You can stop it until then (except when the CJ order has already been cancelled).\n\nOnly proceed if you are certain you cannot fulfil this item.${cjLine}`);
       if (!confirmed) return;
     }
 
     if (type === 'Cancel Approved') {
       const amt = itemBtn.dataset.refundPreview;
-      const confirmed = await showConfirm(`Approve this cancellation?\n\nThis will refund ${gbpText(amt)} to the customer and cannot be undone.${cjLine}`);
+      const confirmed = await showConfirm(`Approve this cancellation?\n\nA refund of ${gbpText(amt)} will be sent to the customer automatically in 24 hours. You can stop it until then.${cjLine}`);
       if (!confirmed) return;
     }
 
@@ -955,7 +982,7 @@ document.addEventListener('click', async (e) => {
       const name = escHtml(itemBtn.dataset.itemName || 'this item');
       const confirmed = await showConfirm(
         `Mark "${name}" ×${qty} as returned (condition: ${condition})?\n\n` +
-        `This will refund about ${gbpText(itemBtn.dataset.amount)} to the customer straight away and cannot be undone.\n\n` +
+        `A refund of about ${gbpText(itemBtn.dataset.amount)} will be sent to the customer automatically in 24 hours. You can stop it until then.\n\n` +
         `Only continue if the item has PHYSICALLY ARRIVED BACK with you.`
       );
       if (!confirmed) return;
@@ -979,6 +1006,56 @@ document.addEventListener('click', async (e) => {
       showToast(err.message || 'Action failed', 'error');
       itemBtn.disabled = false;
       itemBtn.textContent = getVendorLabel(type);
+    }
+    return;
+  }
+
+  // Stop a scheduled item refund (reason required)
+  const stopItemRefundBtn = e.target.closest('.btn-stop-item-refund');
+  if (stopItemRefundBtn) {
+    const isCancel = stopItemRefundBtn.dataset.kind === 'cancel';
+    const reason = await showPrompt(
+      'Stop this scheduled refund?\n\n' +
+      (isCancel
+        ? 'The cancellation is undone: the item goes back to your active orders and you must still send it.'
+        : 'The customer will NOT be refunded. Sell4Life can see this and may follow up with you.') +
+      '\n\nReason (required):',
+      'Why are you stopping it?'
+    );
+    if (reason === null) return;
+    if (!String(reason).trim()) { await showAlert('A reason is required — nothing was changed.'); return; }
+    stopItemRefundBtn.disabled = true;
+    try {
+      const res = await authFetch(`${API_BASE}/vendor/orders/${stopItemRefundBtn.dataset.orderId}/items/${stopItemRefundBtn.dataset.itemId}/scheduled-refund/stop`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: String(reason).trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { await showAlert(data.error || 'Could not stop the refund'); stopItemRefundBtn.disabled = false; return; }
+      location.reload();
+    } catch (err) {
+      await showAlert('Something went wrong');
+      stopItemRefundBtn.disabled = false;
+    }
+    return;
+  }
+
+  // Stop a whole-order refund schedule (single-seller orders only; reason required)
+  const stopOrderRefundBtn = e.target.closest('.btn-stop-order-refund');
+  if (stopOrderRefundBtn) {
+    const reason = await showPrompt('Stop the scheduled refund for this whole order?\n\nThe order is reactivated and you must still send the items. The customer will NOT be refunded.\n\nReason (required):', 'Why are you stopping it?');
+    if (reason === null) return;
+    if (!String(reason).trim()) { await showAlert('A reason is required — nothing was changed.'); return; }
+    stopOrderRefundBtn.disabled = true;
+    try {
+      const res = await authFetch(`${API_BASE}/vendor/orders/${stopOrderRefundBtn.dataset.orderId}/cancel-refund`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: String(reason).trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { await showAlert(data.error || 'Could not stop the refund'); stopOrderRefundBtn.disabled = false; return; }
+      location.reload();
+    } catch (err) {
+      await showAlert('Something went wrong');
+      stopOrderRefundBtn.disabled = false;
     }
     return;
   }
@@ -1095,7 +1172,7 @@ document.addEventListener('click', async (e) => {
     const oid  = orderBtn.dataset.orderId;
 
     if (type === 'Cancelled') {
-      const confirmed = await showConfirm('Cancel this whole order?\n\nAll your unshipped items in it will be cancelled and the customer will be refunded. This cannot be undone.');
+      const confirmed = await showConfirm('Cancel this whole order?\n\nAll your unshipped items in it will be cancelled. The customer is refunded automatically in 24 hours — you can stop it until then.');
       if (!confirmed) return;
     }
 
