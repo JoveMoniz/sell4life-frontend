@@ -80,6 +80,7 @@ function renderSummary(d) {
   const when = d.computedAt ? new Date(d.computedAt) : new Date();
   set('py-summary-time', 'as of ' + when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
   if (currentStatus === 'available') renderAvailable();
+  else if (currentStatus === 'all') { renderTable(lastPayouts); renderCount(); }
 }
 
 /* ======================================================
@@ -173,6 +174,7 @@ document.getElementById('py-table-body')?.addEventListener('click', async (e) =>
     }
     window.showAlert(`Payout request for ${fmtGBP(data.payout?.amount)} created. You'll find it in the Requested tab.`);
     loadSummary();
+    if (currentStatus !== 'available') loadPayouts();
   } catch (err) {
     window.showAlert('Network error');
     btn.disabled = false;
@@ -210,15 +212,10 @@ async function loadPayouts() {
     lastPayouts = data.payouts || [];
     renderTable(lastPayouts);
 
-    const countEl = document.getElementById('filterCount');
-    if (countEl) {
-      // Totals come from the server over every payout matching the filters
-      // (the table shows at most 300); fall back to the rows if absent.
-      const t = data.totals || { count: lastPayouts.length, amount: lastPayouts.reduce((s, p) => s + Number(p.amount || 0), 0) };
-      const n = Number(t.count || 0);
-      countEl.innerHTML = `${n} payout${n === 1 ? '' : 's'} · <span class="py-total-amt">${fmtGBP(t.amount)}</span>` +
-        (n > lastPayouts.length ? ` <span style="color:#9ca3af">(showing ${lastPayouts.length})</span>` : '');
-    }
+    // Totals come from the server over every payout matching the filters
+    // (the table shows at most 300); fall back to the rows if absent.
+    lastTotals = data.totals || { count: lastPayouts.length, amount: lastPayouts.reduce((s, p) => s + Number(p.amount || 0), 0) };
+    renderCount();
   } catch (err) {
     console.error('Payouts load error:', err);
     if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="py-loading">Failed to load data</td></tr>';
@@ -228,16 +225,58 @@ async function loadPayouts() {
 /* ======================================================
    RENDER
 ====================================================== */
+let lastTotals = null;
+function renderCount() {
+  const countEl = document.getElementById('filterCount');
+  if (!countEl || !lastTotals) return;
+  const n = Number(lastTotals.count || 0);
+  let html = `${n} payout${n === 1 ? '' : 's'} · <span class="py-total-amt">${fmtGBP(lastTotals.amount)}</span>` +
+    (n > lastPayouts.length ? ` <span style="color:#9ca3af">(showing ${lastPayouts.length})</span>` : '');
+  const av = availableForAll();
+  if (av.length) {
+    const sum = av.reduce((t, s) => t + s.available, 0);
+    html += ` <span style="color:#d1d5db">|</span> ${av.length} seller${av.length === 1 ? '' : 's'} · <span class="py-total-amt">${fmtGBP(sum)}</span> available to pay`;
+  }
+  countEl.innerHTML = html;
+}
+
+// On the All tab, sellers with money available (not yet a payout) are listed
+// first. A balance is "now", so they show for every period that includes
+// today — not for Yesterday.
+function availableForAll() {
+  if (currentStatus !== 'all' || currentPeriod === 'yesterday' || !lastSummary) return [];
+  const q = (document.getElementById('py-search')?.value || '').trim().toLowerCase();
+  return (lastSummary.sellers || []).filter(s => s.available > 0 && !(s.requested > 0))
+    .filter(s => !q || (s.storeName || '').toLowerCase().includes(q) || (s.email || '').toLowerCase().includes(q));
+}
+
+function availableRowsHtml() {
+  const min = fmtGBP(Number(lastSummary?.minimumPayout || 20)).replace('.00', '');
+  return availableForAll().map((s) => {
+    const note = !s.payoutReady
+      ? '<div style="margin-top:3px"><span style="color:#b91c1c;font-size:0.72rem">Payouts not set up — pay manually</span></div>'
+      : (s.belowMinimum ? `<div style="margin-top:3px"><span style="color:#92400e;font-size:0.72rem">Under ${min} minimum</span></div>` : '');
+    return `<tr>
+      <td><strong>${escHtml(s.storeName || '—')}</strong><br><small style="color:#6b7280">${escHtml(s.email || '—')}</small>${note}</td>
+      <td class="py-num"><strong>${fmtGBP(s.available)}</strong></td>
+      <td><span class="py-status available">available</span></td>
+      <td>—</td><td>—</td><td>—</td>
+      <td><button type="button" class="py-pay-btn" data-avail-pay="${escHtml(String(s.vendorId))}" data-name="${escHtml(s.storeName || '')}" data-amount="${s.available}">Create payout request</button></td>
+    </tr>`;
+  }).join('');
+}
+
 function renderTable(payouts) {
   const tbody = document.getElementById('py-table-body');
   if (!tbody) return;
+  const availHtml = availableRowsHtml();
 
-  if (!payouts.length) {
+  if (!payouts.length && !availHtml) {
     tbody.innerHTML = '<tr><td colspan="7" class="py-loading">No payouts found</td></tr>';
     return;
   }
 
-  tbody.innerHTML = payouts.map((p) => {
+  tbody.innerHTML = availHtml + payouts.map((p) => {
     const vendor = p.vendorId || {};
     const storeName = vendor.storeName || '—';
     const email = vendor.userId?.email || '—';
@@ -417,12 +456,13 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
     URL.revokeObjectURL(url);
     return;
   }
-  if (!lastPayouts.length) {
+  if (!lastPayouts.length && !availableForAll().length) {
     window.showAlert('No data to export.');
     return;
   }
 
   const header = ['Vendor', 'Email', 'Amount (£)', 'Status', 'Requested', 'Processed', 'Reference'];
+  const availCsv = availableForAll().map(s => [`"${(s.storeName || '').replace(/"/g, '""')}"`, s.email || '', s.available.toFixed(2), 'available', '', '', ''].join(','));
   const rows = lastPayouts.map((p) => {
     const vendor = p.vendorId || {};
     return [
@@ -436,7 +476,7 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
     ].join(',');
   });
 
-  const csv = [header.join(','), ...rows].join('\n');
+  const csv = [header.join(','), ...availCsv, ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
