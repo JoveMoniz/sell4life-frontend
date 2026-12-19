@@ -194,6 +194,7 @@ function buildVendorPanel(v) {
           <div><strong>Created:</strong> ${created}</div>
           ${approved !== '—' ? `<div><strong>Approved:</strong> ${approved}</div>` : ''}
           ${suspended ? `<div><strong>Suspended:</strong> ${suspended}</div>` : ''}
+          ${v.suspendedReason ? `<div><strong>${v.status === 'suspended' ? 'Reason' : 'Last suspension reason'}:</strong> ${escHtml(v.suspendedReason)}</div>` : ''}
         </div>
 
       </div>
@@ -232,6 +233,36 @@ function buildVendorPanel(v) {
 /* =========================================
    CLICK HANDLER
 ========================================= */
+/* =========================================
+   SUSPEND — confirmation with a required reason
+   (the reason is saved and emailed to the seller)
+========================================= */
+function askSuspendReason(storeName) {
+  return new Promise((resolve) => {
+    const ov = document.createElement('div');
+    ov.className = 's4l-dialog-overlay';
+    ov.innerHTML = `<div class="s4l-dialog" style="max-width:460px">
+      <p class="s4l-dialog-msg"><strong>Suspend ${escHtml(storeName)}?</strong><br><span style="font-size:13px;color:#6b7280">They won't be able to sell until you reactivate them. They will get an email with the reason below.</span></p>
+      <textarea class="s4l-dialog-input s4l-suspend-reason" rows="4" maxlength="1000" placeholder="Reason for suspending (required)" style="width:100%;box-sizing:border-box;resize:vertical;font:inherit"></textarea>
+      <div class="s4l-suspend-hint" style="font-size:12px;color:#9ca3af;margin:4px 0 0">At least 5 characters</div>
+      <div class="s4l-dialog-actions">
+        <button class="s4l-dialog-secondary s4l-no">Cancel</button>
+        <button class="s4l-dialog-primary s4l-yes" style="background:#b91c1c;border-color:#b91c1c" disabled>Suspend seller</button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    const ta = ov.querySelector('.s4l-suspend-reason');
+    const yes = ov.querySelector('.s4l-yes');
+    const close = (val) => { ov.remove(); resolve(val); };
+    ta.addEventListener('input', () => { yes.disabled = ta.value.trim().length < 5; });
+    yes.onclick = () => { const r = ta.value.trim(); if (r.length >= 5) close(r); };
+    ov.querySelector('.s4l-no').onclick = () => close(null);
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(null); });
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(null); });
+    ta.focus();
+  });
+}
+
 /* =========================================
    REFURBISHED VERIFIED BADGE — saves on tick
    (A seller's type itself is fixed at signup.)
@@ -302,11 +333,24 @@ document.getElementById('vendorsTable').addEventListener('click', async (e) => {
   if (actionBtn) {
     const id = actionBtn.dataset.id;
     const action = actionBtn.dataset.action;
-    if (action === 'reject' && !(await window.s4lConfirm('Reject this vendor application? They will be notified by email.'))) return;
+    const vendor = (lastVendors || []).find(x => String(x._id) === String(id)) || {};
+    const name = vendor.storeName || 'this seller';
+    let body = null;
+    if (action === 'reject' && !(await window.showConfirm('Reject this vendor application? They will be notified by email.'))) return;
+    if (action === 'reactivate' && !(await window.showConfirm(`Reactivate ${escHtml(name)}? They will be able to sell again and will be notified by email.`))) return;
+    if (action === 'suspend') {
+      const reason = await askSuspendReason(name);
+      if (!reason) return;
+      body = JSON.stringify({ reason });
+    }
     try {
-      const res = await authFetch(`${API}/admin/vendors/${id}/${action}`, { method: 'PATCH' });
+      const res = await authFetch(`${API}/admin/vendors/${id}/${action}`, {
+        method: 'PATCH',
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body } : {}),
+      });
       if (!res.ok) {
-        showAlert('Action failed');
+        const data = await res.json().catch(() => ({}));
+        showAlert(escHtml(data.message || 'Action failed'));
         return;
       }
       loadVendors(currentPage, currentQuery, currentStatus);
