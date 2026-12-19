@@ -52,7 +52,9 @@ async function loadSummary() {
   }
 }
 
+let lastSummary = null;
 function renderSummary(d) {
+  lastSummary = d;
   const t = d.totals || {};
   const sellers = d.sellers || [];
   const min = Number(d.minimumPayout || 20);
@@ -77,35 +79,105 @@ function renderSummary(d) {
 
   const when = d.computedAt ? new Date(d.computedAt) : new Date();
   set('py-summary-time', 'as of ' + when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
-  set('pys-sellers-count', sellers.length ? `(${sellers.length})` : '(none)');
+  if (currentStatus === 'available') renderAvailable();
+}
 
-  const list = document.getElementById('py-sellers-list');
-  if (!list) return;
-  if (!sellers.length) {
-    list.innerHTML = '<p style="font-size:13px;color:#6b7280;margin:6px 0">No seller is owed anything right now.</p>';
+/* ======================================================
+   "AVAILABLE TO PAY" TAB — sellers, not payout records.
+   Built from the summary; the period buttons don't apply.
+====================================================== */
+const tableHead = document.getElementById('py-table-head');
+const PAYOUT_HEAD = tableHead ? tableHead.innerHTML : '';
+const AVAIL_HEAD = `<tr><th>Seller</th><th class="py-num">Available</th><th class="py-num">Requested</th><th class="py-num">Clearing</th><th class="py-num">Reserve</th><th>Status</th><th>Action</th></tr>`;
+let availRows = [];
+
+function setAvailableMode(on) {
+  if (tableHead) tableHead.innerHTML = on ? AVAIL_HEAD : PAYOUT_HEAD;
+  const pt = document.getElementById('py-period-tabs');
+  if (pt) pt.style.display = on ? 'none' : '';
+  const note = document.getElementById('py-avail-note');
+  if (note) note.hidden = !on;
+}
+
+function renderAvailable() {
+  const tbody = document.getElementById('py-table-body');
+  const countEl = document.getElementById('filterCount');
+  if (!tbody) return;
+  if (!lastSummary) {
+    tbody.innerHTML = '<tr><td colspan="7" class="py-loading">Loading…</td></tr>';
+    if (countEl) countEl.textContent = '';
     return;
   }
-  list.innerHTML = `<table class="py-sellers-table">
-    <thead><tr><th>Seller</th><th class="py-num">Available</th><th class="py-num">Requested</th><th class="py-num">Clearing</th><th class="py-num">Reserve</th><th>Status</th></tr></thead>
-    <tbody>${sellers.map((s) => {
-      const flags = [];
-      if (s.available > 0 && !s.payoutReady) flags.push('<span class="py-flag bad">Payouts not set up</span>');
-      if (s.belowMinimum) flags.push(`<span class="py-flag low">Under ${fmtGBP(min).replace('.00', '')}</span>`);
-      if (s.available > 0 && s.payoutReady && !s.belowMinimum) flags.push('<span class="py-flag ok">Can be paid</span>');
-      if (!s.available && s.requested > 0) flags.push('<span class="py-flag muted">Requested</span>');
-      if (!s.available && !s.requested && s.clearing > 0) flags.push(`<span class="py-flag muted">Clearing${s.nextClearanceDate ? ' · ' + escHtml(fmtDate(s.nextClearanceDate)) : ''}</span>`);
-      if (!flags.length) flags.push('<span class="py-flag muted">Reserve only</span>');
-      const dash = (v) => v > 0 ? fmtGBP(v) : '<span style="color:#d1d5db">—</span>';
-      return `<tr>
-        <td><strong>${escHtml(s.storeName || '—')}</strong>${s.email ? `<br><small style="color:#6b7280">${escHtml(s.email)}</small>` : ''}</td>
-        <td class="py-num">${dash(s.available)}</td>
-        <td class="py-num">${dash(s.requested)}</td>
-        <td class="py-num">${dash(s.clearing)}</td>
-        <td class="py-num">${dash(s.reserve)}</td>
-        <td>${flags.join('')}</td>
-      </tr>`;
-    }).join('')}</tbody></table>`;
+  const min = Number(lastSummary.minimumPayout || 20);
+  const minTxt = fmtGBP(min).replace('.00', '');
+  const q = (document.getElementById('py-search')?.value || '').trim().toLowerCase();
+  availRows = (lastSummary.sellers || []).filter(s => s.available > 0)
+    .filter(s => !q || (s.storeName || '').toLowerCase().includes(q) || (s.email || '').toLowerCase().includes(q));
+
+  if (countEl) {
+    const n = availRows.length;
+    const sum = availRows.reduce((t, s) => t + s.available, 0);
+    countEl.innerHTML = `${n} seller${n === 1 ? '' : 's'} · <span class="py-total-amt">${fmtGBP(sum)}</span> available`;
+  }
+  if (!availRows.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="py-loading">No seller has money available right now</td></tr>';
+    return;
+  }
+  const dash = (v) => v > 0 ? fmtGBP(v) : '<span style="color:#d1d5db">—</span>';
+  tbody.innerHTML = availRows.map((s) => {
+    const flags = [];
+    if (!s.payoutReady) flags.push('<span class="py-flag bad" title="No Stripe payout account: pay by bank transfer">Payouts not set up</span>');
+    if (s.belowMinimum) flags.push(`<span class="py-flag low">Under ${minTxt}</span>`);
+    if (s.payoutReady && !s.belowMinimum) flags.push('<span class="py-flag ok">Can be paid</span>');
+    const action = s.requested > 0
+      ? '<span style="color:#9ca3af;font-size:12px">Request pending</span>'
+      : `<button type="button" class="py-pay-btn" data-avail-pay="${escHtml(String(s.vendorId))}" data-name="${escHtml(s.storeName || '')}" data-amount="${s.available}">Create payout request</button>`;
+    return `<tr>
+      <td><strong>${escHtml(s.storeName || '—')}</strong>${s.email ? `<br><small style="color:#6b7280">${escHtml(s.email)}</small>` : ''}</td>
+      <td class="py-num"><strong>${fmtGBP(s.available)}</strong></td>
+      <td class="py-num">${dash(s.requested)}</td>
+      <td class="py-num">${dash(s.clearing)}</td>
+      <td class="py-num">${dash(s.reserve)}</td>
+      <td>${flags.join('')}</td>
+      <td>${action}</td>
+    </tr>`;
+  }).join('');
 }
+
+function openAvailableTab() {
+  document.querySelector('.py-tab-btn[data-status="available"]')?.click();
+}
+document.getElementById('pys-available-card')?.addEventListener('click', openAvailableTab);
+document.getElementById('pys-available-card')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAvailableTab(); }
+});
+
+document.getElementById('py-table-body')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-avail-pay]');
+  if (!btn) return;
+  const name = btn.dataset.name || 'this seller';
+  const amount = fmtGBP(btn.dataset.amount);
+  if (!await window.showConfirm(`Create a payout request for ${name}'s available balance (about ${amount})? It will appear in the Requested tab for you to pay.`)) return;
+  btn.disabled = true;
+  try {
+    const res = await authFetch(`${API}/admin/vendors/payouts/manual`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vendorId: btn.dataset.availPay, note: 'Payout request created by admin from the seller\'s available balance' }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      window.showAlert(data.error || 'Could not create the payout request');
+      btn.disabled = false;
+      return;
+    }
+    window.showAlert(`Payout request for ${fmtGBP(data.payout?.amount)} created. You'll find it in the Requested tab.`);
+    loadSummary();
+  } catch (err) {
+    window.showAlert('Network error');
+    btn.disabled = false;
+  }
+});
 
 document.getElementById('py-summary-refresh')?.addEventListener('click', loadSummary);
 
@@ -113,6 +185,11 @@ document.getElementById('py-summary-refresh')?.addEventListener('click', loadSum
    LOAD
 ====================================================== */
 async function loadPayouts() {
+  setAvailableMode(currentStatus === 'available');
+  if (currentStatus === 'available') {
+    renderAvailable();
+    return;
+  }
   const tbody = document.getElementById('py-table-body');
   if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="py-loading">Loading…</td></tr>';
 
@@ -327,6 +404,19 @@ document.getElementById('py-table-body')?.addEventListener('click', async (e) =>
    CSV EXPORT
 ====================================================== */
 document.getElementById('btn-export-csv')?.addEventListener('click', () => {
+  if (currentStatus === 'available') {
+    if (!availRows.length) { window.showAlert('No data to export.'); return; }
+    const head = ['Seller', 'Email', 'Available (£)', 'Requested (£)', 'Clearing (£)', 'Reserve (£)', 'Payouts set up', 'Under minimum'];
+    const lines = availRows.map(s => [`"${(s.storeName || '').replace(/"/g, '""')}"`, s.email || '', s.available.toFixed(2), s.requested.toFixed(2), s.clearing.toFixed(2), s.reserve.toFixed(2), s.payoutReady ? 'yes' : 'no', s.belowMinimum ? 'yes' : 'no'].join(','));
+    const blob = new Blob([[head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sellers-available-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    return;
+  }
   if (!lastPayouts.length) {
     window.showAlert('No data to export.');
     return;

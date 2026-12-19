@@ -237,6 +237,13 @@
       .py-flag.low { background: #fef3c7; color: #92400e; }
       .py-flag.bad { background: #fee2e2; color: #991b1b; }
       .py-flag.muted { background: #f3f4f6; color: #6b7280; }
+      .py-card.available { cursor: pointer; }
+      .py-card.available:hover { background: #f0fdfa; }
+      .py-tab-btn.py-tab-avail:not(.active) { border-color: #0b6b6a; color: #0b6b6a; }
+      .py-avail-note { font-size: 12px; color: #6b7280; margin: -4px 0 10px; }
+      .py-pay-btn { padding: 5px 10px; border: 1px solid #0b6b6a; background: #0b6b6a; color: #fff; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+      .py-pay-btn:hover { background: #095857; }
+      .py-pay-btn:disabled { opacity: .5; cursor: default; }
       .py-total-amt { color: #111827; font-weight: 600; }
       @media (max-width: 760px) {
         .py-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -276,19 +283,16 @@
           <button type="button" class="py-summary-refresh" id="py-summary-refresh">Refresh</button>
         </div>
         <div class="py-cards">
-          <div class="py-card available"><div class="py-card-label">Available now</div><div class="py-card-value" id="pys-available">—</div><div class="py-card-sub" id="pys-available-sub">Cleared, not yet requested or paid</div></div>
+          <div class="py-card available" id="pys-available-card" role="button" tabindex="0" title="Show sellers with money available to pay"><div class="py-card-label">Available now</div><div class="py-card-value" id="pys-available">—</div><div class="py-card-sub" id="pys-available-sub">Cleared, not yet requested or paid</div></div>
           <div class="py-card requested"><div class="py-card-label">Requested, not paid</div><div class="py-card-value" id="pys-requested">—</div><div class="py-card-sub" id="pys-requested-sub">Waiting in the Requested tab</div></div>
           <div class="py-card clearing"><div class="py-card-label">Still clearing</div><div class="py-card-value" id="pys-clearing">—</div><div class="py-card-sub" id="pys-clearing-sub">Sales inside the clearing period</div></div>
           <div class="py-card reserve"><div class="py-card-label">Held in reserve</div><div class="py-card-value" id="pys-reserve">—</div><div class="py-card-sub" id="pys-reserve-sub">Rolling reserve</div></div>
         </div>
-        <details class="py-sellers" id="py-sellers">
-          <summary>Sellers owed money <span id="pys-sellers-count"></span></summary>
-          <div class="py-sellers-wrap" id="py-sellers-list"></div>
-        </details>
       </section>
 
       <!-- STATUS TABS -->
       <div class="py-tabs">
+        <button type="button" class="py-tab-btn py-tab-avail" data-status="available">Available to pay</button>
         <button type="button" class="py-tab-btn" data-status="requested">Requested</button>
         <button type="button" class="py-tab-btn" data-status="paid">Paid</button>
         <button type="button" class="py-tab-btn" data-status="rejected">Rejected</button>
@@ -297,7 +301,7 @@
       <div id="filterCount" class="filter-count"></div>
 
       <!-- PERIOD FILTER -->
-      <div class="py-tabs">
+      <div class="py-tabs" id="py-period-tabs">
         <button type="button" class="py-tab-btn active" data-period="all">All Time</button>
         <button type="button" class="py-tab-btn" data-period="today">Today</button>
         <button type="button" class="py-tab-btn" data-period="yesterday">Yesterday</button>
@@ -307,6 +311,8 @@
         <button type="button" class="py-tab-btn" data-period="rolling12">Last 12 Months</button>
         <button type="button" class="py-tab-btn" data-period="year">Year to Date</button>
       </div>
+
+      <p class="py-avail-note" id="py-avail-note" hidden>Current balances, so the period buttons don't apply. "Create payout request" puts the seller's full available balance into the Requested tab, where you pay it as usual.</p>
 
       <div class="py-toolbar">
         <input type="text" id="py-search" class="py-search" placeholder="Search by store, email, or reference…" />
@@ -335,7 +341,7 @@
 
       <div class="py-table-wrap">
         <table class="py-table">
-          <thead>
+          <thead id="py-table-head">
             <tr>
               <th>Vendor</th>
               <th class="py-num">Amount</th>
@@ -358,7 +364,7 @@
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-payouts.js?v=20261219a"></script>
+    <script type="module" src="/assets/js/admin-payouts.js?v=20261219b"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
   </body>
 </html>
