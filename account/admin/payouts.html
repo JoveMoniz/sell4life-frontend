@@ -112,6 +112,7 @@
       .py-status.requested { background:#fef9c3; color:#854d0e; }
       .py-status.paid       { background:#dcfce7; color:#166534; }
       .py-status.rejected   { background:#fee2e2; color:#991b1b; }
+      .py-status.available  { background:#ccfbf1; color:#0f766e; }
 
       .py-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
       .py-ref-input {
@@ -208,6 +209,47 @@
       }
       .py-manual-submit:disabled { background: #9ca3af; cursor: not-allowed; }
       .py-manual-msg { font-size: 12px; margin-left: 10px; }
+
+      /* OWED TO SELLERS summary */
+      .py-summary { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; margin: 14px 0 16px; background: #fff; }
+      .py-summary-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+      .py-summary-head h2 { font-size: 15px; margin: 0; color: #111827; }
+      .py-summary-time { font-size: 12px; color: #9ca3af; }
+      .py-summary-refresh { margin-left: auto; padding: 4px 10px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; font-size: 12px; cursor: pointer; }
+      .py-summary-refresh:hover { border-color: #0b6b6a; color: #0b6b6a; }
+      .py-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+      .py-card { border: 1px solid #e5e7eb; border-left: 4px solid #9ca3af; border-radius: 8px; padding: 10px 12px; }
+      .py-card.available { border-left-color: #0b6b6a; }
+      .py-card.requested { border-left-color: #f59e0b; }
+      .py-card.clearing { border-left-color: #3b82f6; }
+      .py-card.reserve { border-left-color: #8b5cf6; }
+      .py-card-label { font-size: 12px; color: #6b7280; }
+      .py-card-value { font-size: 20px; font-weight: 700; color: #111827; margin: 2px 0; font-variant-numeric: tabular-nums; }
+      .py-card-sub { font-size: 11px; color: #6b7280; line-height: 1.35; }
+      .py-sellers { margin-top: 12px; }
+      .py-sellers > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #0b6b6a; }
+      .py-sellers-wrap { overflow-x: auto; margin-top: 8px; }
+      .py-sellers-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .py-sellers-table th, .py-sellers-table td { padding: 6px 8px; border-bottom: 1px solid #f3f4f6; text-align: left; white-space: nowrap; }
+      .py-sellers-table th { font-size: 11px; text-transform: uppercase; color: #6b7280; font-weight: 600; }
+      .py-sellers-table .py-num { text-align: right; font-variant-numeric: tabular-nums; }
+      .py-flag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; margin-right: 4px; font-weight: 600; }
+      .py-flag.ok { background: #d1fae5; color: #065f46; }
+      .py-flag.low { background: #fef3c7; color: #92400e; }
+      .py-flag.bad { background: #fee2e2; color: #991b1b; }
+      .py-flag.muted { background: #f3f4f6; color: #6b7280; }
+      .py-card.available { cursor: pointer; }
+      .py-card.available:hover { background: #f0fdfa; }
+      .py-tab-btn.py-tab-avail:not(.active) { border-color: #0b6b6a; color: #0b6b6a; }
+      .py-avail-note { font-size: 12px; color: #6b7280; margin: -4px 0 10px; }
+      .py-pay-btn { padding: 5px 10px; border: 1px solid #0b6b6a; background: #0b6b6a; color: #fff; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+      .py-pay-btn:hover { background: #095857; }
+      .py-pay-btn:disabled { opacity: .5; cursor: default; }
+      .py-total-amt { color: #111827; font-weight: 600; }
+      @media (max-width: 760px) {
+        .py-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .py-card-value { font-size: 17px; }
+      }
     </style>
   </head>
 
@@ -234,8 +276,24 @@
 
     <div class="py-body">
 
+      <!-- OWED TO SELLERS -->
+      <section class="py-summary" id="py-summary">
+        <div class="py-summary-head">
+          <h2>Owed to sellers</h2>
+          <span class="py-summary-time" id="py-summary-time">Loading…</span>
+          <button type="button" class="py-summary-refresh" id="py-summary-refresh">Refresh</button>
+        </div>
+        <div class="py-cards">
+          <div class="py-card available" id="pys-available-card" role="button" tabindex="0" title="Show sellers with money available to pay"><div class="py-card-label">Available now</div><div class="py-card-value" id="pys-available">—</div><div class="py-card-sub" id="pys-available-sub">Cleared, not yet requested or paid</div></div>
+          <div class="py-card requested"><div class="py-card-label">Requested, not paid</div><div class="py-card-value" id="pys-requested">—</div><div class="py-card-sub" id="pys-requested-sub">Waiting in the Requested tab</div></div>
+          <div class="py-card clearing"><div class="py-card-label">Still clearing</div><div class="py-card-value" id="pys-clearing">—</div><div class="py-card-sub" id="pys-clearing-sub">Sales inside the clearing period</div></div>
+          <div class="py-card reserve"><div class="py-card-label">Held in reserve</div><div class="py-card-value" id="pys-reserve">—</div><div class="py-card-sub" id="pys-reserve-sub">Rolling reserve</div></div>
+        </div>
+      </section>
+
       <!-- STATUS TABS -->
       <div class="py-tabs">
+        <button type="button" class="py-tab-btn py-tab-avail" data-status="available">Available to pay</button>
         <button type="button" class="py-tab-btn" data-status="requested">Requested</button>
         <button type="button" class="py-tab-btn" data-status="paid">Paid</button>
         <button type="button" class="py-tab-btn" data-status="rejected">Rejected</button>
@@ -244,7 +302,7 @@
       <div id="filterCount" class="filter-count"></div>
 
       <!-- PERIOD FILTER -->
-      <div class="py-tabs">
+      <div class="py-tabs" id="py-period-tabs">
         <button type="button" class="py-tab-btn active" data-period="all">All Time</button>
         <button type="button" class="py-tab-btn" data-period="today">Today</button>
         <button type="button" class="py-tab-btn" data-period="yesterday">Yesterday</button>
@@ -254,6 +312,8 @@
         <button type="button" class="py-tab-btn" data-period="rolling12">Last 12 Months</button>
         <button type="button" class="py-tab-btn" data-period="year">Year to Date</button>
       </div>
+
+      <p class="py-avail-note" id="py-avail-note" hidden>Current balances, so the period buttons don't apply. "Create payout request" puts the seller's full available balance into the Requested tab, where you pay it as usual.</p>
 
       <div class="py-toolbar">
         <input type="text" id="py-search" class="py-search" placeholder="Search by store, email, or reference…" />
@@ -282,7 +342,7 @@
 
       <div class="py-table-wrap">
         <table class="py-table">
-          <thead>
+          <thead id="py-table-head">
             <tr>
               <th>Vendor</th>
               <th class="py-num">Amount</th>
@@ -305,7 +365,7 @@
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-payouts.js?v=20261210a"></script>
+    <script type="module" src="/assets/js/admin-payouts.js?v=20261219c"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
   </body>
 </html>
