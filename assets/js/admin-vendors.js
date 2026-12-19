@@ -194,6 +194,7 @@ function buildVendorPanel(v) {
           <div><strong>Created:</strong> ${created}</div>
           ${approved !== '—' ? `<div><strong>Approved:</strong> ${approved}</div>` : ''}
           ${suspended ? `<div><strong>Suspended:</strong> ${suspended}</div>` : ''}
+          ${v.suspendedReason ? `<div><strong>${v.status === 'suspended' ? 'Reason' : 'Last suspension reason'}:</strong> ${escHtml(v.suspendedReason)}</div>` : ''}
         </div>
 
       </div>
@@ -218,32 +219,89 @@ function buildVendorPanel(v) {
         </a>
       </div>
 
+      ${v.type === 'refurbished' ? `
       <div style="display:flex;gap:8px;align-items:center;padding-top:10px;margin-top:4px;border-top:1px solid #f3f4f6">
-        <span style="font-size:0.78rem;font-weight:600;color:#6b7280">Set tier:</span>
-        <select class="tier-select" data-id="${v._id}"
-          style="padding:4px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:0.8rem;cursor:pointer">
-          <option value="casual"       ${v.type==='casual'       ?'selected':''}>Casual</option>
-          <option value="refurbished"  ${v.type==='refurbished'  ?'selected':''}>Refurbished</option>
-          <option value="professional" ${v.type==='professional' ?'selected':''}>Professional</option>
-          <option value="enterprise"   ${v.type==='enterprise'   ?'selected':''}>Enterprise</option>
-        </select>
-        ${v.type === 'refurbished' ? `
         <label style="font-size:0.78rem;display:flex;align-items:center;gap:4px;cursor:pointer">
           <input type="checkbox" class="refurb-badge-check" data-id="${v._id}" ${v.refurbishedBadge ? 'checked' : ''} />
           Verified Badge
-        </label>` : ''}
-        <button class="set-tier-btn" data-id="${v._id}"
-          style="padding:4px 12px;background:#0b6b6a;color:#fff;border:none;border-radius:4px;font-size:0.8rem;cursor:pointer">
-          Save
-        </button>
-        <span class="tier-msg" data-id="${v._id}" style="font-size:0.78rem;color:#15803d"></span>
-      </div>
+        </label>
+        <span class="badge-msg" data-id="${v._id}" style="font-size:0.78rem;color:#15803d"></span>
+      </div>` : ''}
     </div>`;
 }
 
 /* =========================================
    CLICK HANDLER
 ========================================= */
+/* =========================================
+   SUSPEND — confirmation with a required reason
+   (the reason is saved and emailed to the seller)
+========================================= */
+function askSuspendReason(storeName) {
+  return new Promise((resolve) => {
+    const ov = document.createElement('div');
+    ov.className = 's4l-dialog-overlay';
+    ov.innerHTML = `<div class="s4l-dialog" style="max-width:460px">
+      <p class="s4l-dialog-msg"><strong>Suspend ${escHtml(storeName)}?</strong><br><span style="font-size:13px;color:#6b7280">They won't be able to sell until you reactivate them. They will get an email with the reason below.</span></p>
+      <textarea class="s4l-dialog-input s4l-suspend-reason" rows="4" maxlength="1000" placeholder="Reason for suspending (required)" style="width:100%;box-sizing:border-box;resize:vertical;font:inherit"></textarea>
+      <div class="s4l-suspend-hint" style="font-size:12px;color:#9ca3af;margin:4px 0 0">At least 5 characters</div>
+      <div class="s4l-dialog-actions">
+        <button class="s4l-dialog-secondary s4l-no">Cancel</button>
+        <button class="s4l-dialog-primary s4l-yes" style="background:#b91c1c;border-color:#b91c1c" disabled>Suspend seller</button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    const ta = ov.querySelector('.s4l-suspend-reason');
+    const yes = ov.querySelector('.s4l-yes');
+    const close = (val) => { ov.remove(); resolve(val); };
+    ta.addEventListener('input', () => { yes.disabled = ta.value.trim().length < 5; });
+    yes.onclick = () => { const r = ta.value.trim(); if (r.length >= 5) close(r); };
+    ov.querySelector('.s4l-no').onclick = () => close(null);
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(null); });
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(null); });
+    ta.focus();
+  });
+}
+
+/* =========================================
+   REFURBISHED VERIFIED BADGE — saves on tick
+   (A seller's type itself is fixed at signup.)
+========================================= */
+document.getElementById('vendorsTable').addEventListener('change', async (e) => {
+  const box = e.target.closest('.refurb-badge-check');
+  if (!box) return;
+  const id = box.dataset.id;
+  const on = box.checked;
+  const msg = document.querySelector(`.badge-msg[data-id="${id}"]`);
+  const ok = window.showConfirm
+    ? await window.showConfirm(on ? 'Give this seller the Verified badge?' : 'Remove the Verified badge from this seller?')
+    : window.confirm(on ? 'Give this seller the Verified badge?' : 'Remove the Verified badge from this seller?');
+  if (!ok) { box.checked = !on; return; }
+  box.disabled = true;
+  if (msg) { msg.textContent = 'Saving…'; msg.style.color = '#374151'; }
+  try {
+    const res = await authFetch(`${API}/admin/vendors/${id}/refurbished-badge`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refurbishedBadge: on }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      box.checked = !on;
+      if (msg) { msg.textContent = data.message || 'Failed'; msg.style.color = '#b91c1c'; }
+    } else if (msg) {
+      msg.textContent = on ? 'Saved — badge on' : 'Saved — badge off';
+      msg.style.color = '#15803d';
+      setTimeout(() => { msg.textContent = ''; }, 3000);
+    }
+  } catch {
+    box.checked = !on;
+    if (msg) { msg.textContent = 'Network error'; msg.style.color = '#b91c1c'; }
+  } finally {
+    box.disabled = false;
+  }
+});
+
 document.getElementById('vendorsTable').addEventListener('click', async (e) => {
   // Reset Stripe connection — checked before the generic .action-btn
   // handler below since this one is a POST, not a PATCH, and has no
@@ -275,67 +333,30 @@ document.getElementById('vendorsTable').addEventListener('click', async (e) => {
   if (actionBtn) {
     const id = actionBtn.dataset.id;
     const action = actionBtn.dataset.action;
-    if (action === 'reject' && !(await window.s4lConfirm('Reject this vendor application? They will be notified by email.'))) return;
+    const vendor = (lastVendors || []).find(x => String(x._id) === String(id)) || {};
+    const name = vendor.storeName || 'this seller';
+    let body = null;
+    if (action === 'reject' && !(await window.showConfirm('Reject this vendor application? They will be notified by email.'))) return;
+    if (action === 'reactivate' && !(await window.showConfirm(`Reactivate ${escHtml(name)}? They will be able to sell again and will be notified by email.`))) return;
+    if (action === 'suspend') {
+      const reason = await askSuspendReason(name);
+      if (!reason) return;
+      body = JSON.stringify({ reason });
+    }
     try {
-      const res = await authFetch(`${API}/admin/vendors/${id}/${action}`, { method: 'PATCH' });
+      const res = await authFetch(`${API}/admin/vendors/${id}/${action}`, {
+        method: 'PATCH',
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body } : {}),
+      });
       if (!res.ok) {
-        showAlert('Action failed');
+        const data = await res.json().catch(() => ({}));
+        showAlert(escHtml(data.message || 'Action failed'));
         return;
       }
       loadVendors(currentPage, currentQuery, currentStatus);
     } catch (err) {
       console.error(err);
     }
-    return;
-  }
-
-  // Set tier — inline confirm
-  const tierBtn = e.target.closest('.set-tier-btn');
-  if (tierBtn) {
-    const id = tierBtn.dataset.id;
-    const select = document.querySelector(`.tier-select[data-id="${id}"]`);
-    const msg = document.querySelector(`.tier-msg[data-id="${id}"]`);
-    const type = select?.value;
-    if (!type) return;
-    msg.innerHTML = `Change to <strong style="text-transform:capitalize">${type}</strong>?
-      <button class="tier-confirm-yes" data-id="${id}" data-type="${type}"
-        style="margin-left:6px;padding:2px 8px;background:#374151;color:#fff;border:none;border-radius:4px;font-size:0.75rem;cursor:pointer">Yes</button>
-      <button class="tier-confirm-no" data-id="${id}"
-        style="padding:2px 8px;background:none;color:#6b7280;border:1px solid #d1d5db;border-radius:4px;font-size:0.75rem;cursor:pointer">No</button>`;
-    msg.style.color = '#374151';
-    return;
-  }
-
-  // Tier inline confirm — yes
-  const confirmYes = e.target.closest('.tier-confirm-yes');
-  if (confirmYes) {
-    const id = confirmYes.dataset.id;
-    const type = confirmYes.dataset.type;
-    const msg = document.querySelector(`.tier-msg[data-id="${id}"]`);
-    const tierBtn2 = document.querySelector(`.set-tier-btn[data-id="${id}"]`);
-    const badgeCheck = document.querySelector(`.refurb-badge-check[data-id="${id}"]`);
-    msg.innerHTML = 'Saving…';
-    if (tierBtn2) tierBtn2.disabled = true;
-    try {
-      const body = { type };
-      if (badgeCheck) body.refurbishedBadge = badgeCheck.checked;
-      const res = await authFetch(`${API}/admin/vendors/${id}/tier`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) { msg.textContent = 'Failed'; msg.style.color = '#b91c1c'; }
-      else { msg.textContent = `Saved — ${type}`; msg.style.color = '#15803d'; setTimeout(() => { msg.textContent = ''; }, 3000); }
-    } catch { msg.textContent = 'Error'; msg.style.color = '#b91c1c'; }
-    finally { if (tierBtn2) tierBtn2.disabled = false; }
-    return;
-  }
-
-  // Tier inline confirm — no
-  const confirmNo = e.target.closest('.tier-confirm-no');
-  if (confirmNo) {
-    const msg = document.querySelector(`.tier-msg[data-id="${confirmNo.dataset.id}"]`);
-    if (msg) msg.innerHTML = '';
     return;
   }
 
