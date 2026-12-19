@@ -21,6 +21,94 @@ function fmtDate(d) {
 
 let lastPayouts = [];
 
+function fmtGBP(n) {
+  return '£' + Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/* ======================================================
+   OWED TO SELLERS SUMMARY
+   Heavier than the list (it works out every seller's balance), so it is
+   loaded on page open, after payout actions, and on Refresh — not on
+   every filter click.
+====================================================== */
+let summaryLoading = false;
+async function loadSummary() {
+  if (summaryLoading) return;
+  summaryLoading = true;
+  const timeEl = document.getElementById('py-summary-time');
+  const btn = document.getElementById('py-summary-refresh');
+  if (timeEl) timeEl.textContent = 'Updating…';
+  if (btn) btn.disabled = true;
+  try {
+    const res = await authFetch(`${API}/admin/vendors/payouts/summary`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    renderSummary(await res.json());
+  } catch (err) {
+    console.error('Payouts summary error:', err);
+    if (timeEl) timeEl.textContent = 'Could not load the summary';
+  } finally {
+    summaryLoading = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
+function renderSummary(d) {
+  const t = d.totals || {};
+  const sellers = d.sellers || [];
+  const min = Number(d.minimumPayout || 20);
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+
+  set('pys-available', fmtGBP(t.available));
+  set('pys-requested', fmtGBP(t.requested));
+  set('pys-clearing', fmtGBP(t.clearing));
+  set('pys-reserve', fmtGBP(t.reserve));
+
+  const withAvail = sellers.filter(s => s.available > 0);
+  const lowCount = withAvail.filter(s => s.belowMinimum).length;
+  const notReady = withAvail.filter(s => !s.payoutReady).length;
+  const availBits = [`${t.sellersWithAvailable || 0} seller${t.sellersWithAvailable === 1 ? '' : 's'}`];
+  if (lowCount) availBits.push(`${lowCount} under ${fmtGBP(min).replace('.00', '')}`);
+  if (notReady) availBits.push(`${notReady} not set up for payouts`);
+  set('pys-available-sub', availBits.join(' · '));
+  const reqCount = sellers.filter(s => s.requested > 0).length;
+  set('pys-requested-sub', reqCount ? `${reqCount} seller${reqCount === 1 ? '' : 's'} waiting` : 'Nothing waiting');
+  set('pys-clearing-sub', d.nextClearance ? `Next clears ${fmtDate(d.nextClearance)}` : 'Nothing clearing');
+  set('pys-reserve-sub', d.nextReserveRelease ? `Next release ${fmtDate(d.nextReserveRelease)}` : 'Nothing held');
+
+  const when = d.computedAt ? new Date(d.computedAt) : new Date();
+  set('py-summary-time', 'as of ' + when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+  set('pys-sellers-count', sellers.length ? `(${sellers.length})` : '(none)');
+
+  const list = document.getElementById('py-sellers-list');
+  if (!list) return;
+  if (!sellers.length) {
+    list.innerHTML = '<p style="font-size:13px;color:#6b7280;margin:6px 0">No seller is owed anything right now.</p>';
+    return;
+  }
+  list.innerHTML = `<table class="py-sellers-table">
+    <thead><tr><th>Seller</th><th class="py-num">Available</th><th class="py-num">Requested</th><th class="py-num">Clearing</th><th class="py-num">Reserve</th><th>Status</th></tr></thead>
+    <tbody>${sellers.map((s) => {
+      const flags = [];
+      if (s.available > 0 && !s.payoutReady) flags.push('<span class="py-flag bad">Payouts not set up</span>');
+      if (s.belowMinimum) flags.push(`<span class="py-flag low">Under ${fmtGBP(min).replace('.00', '')}</span>`);
+      if (s.available > 0 && s.payoutReady && !s.belowMinimum) flags.push('<span class="py-flag ok">Can be paid</span>');
+      if (!s.available && s.requested > 0) flags.push('<span class="py-flag muted">Requested</span>');
+      if (!s.available && !s.requested && s.clearing > 0) flags.push(`<span class="py-flag muted">Clearing${s.nextClearanceDate ? ' · ' + escHtml(fmtDate(s.nextClearanceDate)) : ''}</span>`);
+      if (!flags.length) flags.push('<span class="py-flag muted">Reserve only</span>');
+      const dash = (v) => v > 0 ? fmtGBP(v) : '<span style="color:#d1d5db">—</span>';
+      return `<tr>
+        <td><strong>${escHtml(s.storeName || '—')}</strong>${s.email ? `<br><small style="color:#6b7280">${escHtml(s.email)}</small>` : ''}</td>
+        <td class="py-num">${dash(s.available)}</td>
+        <td class="py-num">${dash(s.requested)}</td>
+        <td class="py-num">${dash(s.clearing)}</td>
+        <td class="py-num">${dash(s.reserve)}</td>
+        <td>${flags.join('')}</td>
+      </tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+document.getElementById('py-summary-refresh')?.addEventListener('click', loadSummary);
+
 /* ======================================================
    LOAD
 ====================================================== */
@@ -47,8 +135,12 @@ async function loadPayouts() {
 
     const countEl = document.getElementById('filterCount');
     if (countEl) {
-      const n = lastPayouts.length;
-      countEl.textContent = `${n} payout${n === 1 ? '' : 's'}`;
+      // Totals come from the server over every payout matching the filters
+      // (the table shows at most 300); fall back to the rows if absent.
+      const t = data.totals || { count: lastPayouts.length, amount: lastPayouts.reduce((s, p) => s + Number(p.amount || 0), 0) };
+      const n = Number(t.count || 0);
+      countEl.innerHTML = `${n} payout${n === 1 ? '' : 's'} · <span class="py-total-amt">${fmtGBP(t.amount)}</span>` +
+        (n > lastPayouts.length ? ` <span style="color:#9ca3af">(showing ${lastPayouts.length})</span>` : '');
     }
   } catch (err) {
     console.error('Payouts load error:', err);
@@ -154,6 +246,7 @@ document.getElementById('btn-run-worker')?.addEventListener('click', async () =>
     } else {
       msg.textContent = `Checked ${data.checked}, paid ${data.paid}, skipped ${data.skipped}, errors ${data.errors}`;
       loadPayouts();
+      loadSummary();
     }
   } catch (err) {
     msg.textContent = 'Network error';
@@ -193,6 +286,7 @@ document.getElementById('py-table-body')?.addEventListener('click', async (e) =>
       return;
     }
     loadPayouts();
+    loadSummary();
   } catch (err) {
     window.showAlert('Network error');
     btn.disabled = false;
@@ -352,6 +446,7 @@ document.getElementById('py-manual-submit')?.addEventListener('click', async () 
     document.querySelector('.py-tab-btn[data-status="requested"]')?.classList.add('active');
     currentStatus = 'requested';
     loadPayouts();
+    loadSummary();
   } catch (err) {
     msg.textContent = 'Network error';
     btn.disabled = false;
@@ -362,3 +457,4 @@ document.getElementById('py-manual-submit')?.addEventListener('click', async () 
    INIT
 ====================================================== */
 loadPayouts();
+loadSummary();
