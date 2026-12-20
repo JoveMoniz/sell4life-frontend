@@ -20,6 +20,7 @@ let me = { id: null, level: null, isOwner: false };
 
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const fmtWhen = (d) => d ? new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+const fmtDob = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : d; };
 const pill = (lvl) => `<span class="tm-pill ${esc(lvl)}">${esc(LABELS[lvl] || lvl)}</span>`;
 
 /* Levels this admin may give: Full admins can give Support/Operations/
@@ -67,7 +68,7 @@ function renderMembers(members) {
   tbody.innerHTML = members.map((m) => {
     const who = `<strong>${esc(m.name || m.username || m.email)}</strong>${m.isOwner ? '<span class="tm-pill owner">Owner</span>' : ''}<br><small>${esc(m.email)}</small>` +
       (m.profile?.complete
-        ? `<span class="tm-profile">${esc(m.profile.legalName)}${m.profile.phone ? ' · ' + esc(m.profile.phone) : ''}</span>`
+        ? `<span class="tm-profile">${esc(m.profile.legalName)}${m.profile.dateOfBirth ? ' · born ' + esc(fmtDob(m.profile.dateOfBirth)) : ''}${m.profile.phone ? ' · ' + esc(m.profile.phone) : ''}</span>`
         : '<span class="tm-missing">Staff details missing</span>') +
       (m.matches || []).map((x) => `<div class="tm-warn">⚠ Possibly also sells as <a href="/account/admin/vendors.html?q=${encodeURIComponent(x.storeName)}"><strong>${esc(x.storeName || 'unnamed')}</strong></a> (${esc(x.status || 'unknown')}) under another account${x.accountEmail ? ` (${esc(x.accountEmail)})` : ''}: ${esc(x.reasons.join(' and '))}. Check with them; staff can't sell.</div>`).join('') +
       (m.store ? `<div class="tm-conflict">⚠ Also owns seller store <a href="/account/admin/vendors.html?q=${encodeURIComponent(m.store.name)}"><strong>${esc(m.store.name || 'unnamed')}</strong></a> (${esc(m.store.status || 'unknown')}). Staff can't be sellers: remove from the team or close the store.</div>` : '');
@@ -78,7 +79,7 @@ function renderMembers(members) {
     const self = String(m.id) === String(me.id);
     const canDetails = self || (!m.isOwner && (m.level !== 'full' || me.isOwner));
     const detailsBtn = canDetails
-      ? ` <button type="button" class="tm-btn" data-act="details" data-id="${esc(m.id)}" data-name="${esc(m.email)}" data-legal="${esc(m.profile?.legalName || '')}" data-phone="${esc(m.profile?.phone || '')}" data-hasdob="${m.profile?.complete ? '1' : ''}">${m.profile?.complete ? 'Details' : 'Add details'}</button>`
+      ? ` <button type="button" class="tm-btn" data-act="details" data-id="${esc(m.id)}" data-name="${esc(m.email)}" data-legal="${esc(m.profile?.legalName || '')}" data-phone="${esc(m.profile?.phone || '')}" data-hasdob="${m.profile?.complete ? '1' : ''}" data-dob="${esc(m.profile?.dateOfBirth || '')}">${m.profile?.complete ? 'Details' : 'Add details'}</button>`
       : '';
     let change;
     if (m.isOwner) change = `<div class="tm-actions"><span class="tm-muted">The owner can't be changed</span>${self ? detailsBtn : ''}<span class="tm-msg" data-msg="${esc(m.id)}"></span></div>`;
@@ -107,7 +108,7 @@ document.getElementById('tm-members').addEventListener('click', async (e) => {
     if (btn.dataset.act === 'details') {
       const details = await askDetails({
         title: `Staff details: ${name}`,
-        legalName: btn.dataset.legal, phone: btn.dataset.phone, hasDob: btn.dataset.hasdob === '1',
+        legalName: btn.dataset.legal, phone: btn.dataset.phone, hasDob: btn.dataset.hasdob === '1', dateOfBirth: btn.dataset.dob || '',
         submit: (d) => authFetch(`${API}/admin/team/${encodeURIComponent(id)}/profile`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d),
         }),
@@ -307,17 +308,17 @@ async function loadActivity() {
    askDetails({ title, legalName, phone, submit(details) → Response })
    resolves to the saved details, or null if cancelled.
 ====================================================== */
-function askDetails({ title, legalName = '', phone = '', hasDob = false, submit }) {
+function askDetails({ title, legalName = '', phone = '', hasDob = false, dateOfBirth = '', submit }) {
   const dlg = document.getElementById('tm-details-dlg');
   const form = document.getElementById('tm-details-form');
   const err = document.getElementById('tm-d-err');
   const save = document.getElementById('tm-d-save');
   const f = { name: document.getElementById('tm-d-name'), dob: document.getElementById('tm-d-dob'), phone: document.getElementById('tm-d-phone') };
   document.getElementById('tm-details-title').textContent = title;
-  f.name.value = legalName; f.dob.value = ''; f.phone.value = phone; err.textContent = '';
+  f.name.value = legalName; f.dob.value = dateOfBirth; f.phone.value = phone; err.textContent = '';
   f.dob.max = new Date().toISOString().slice(0, 10);
   const dobHint = document.getElementById('tm-d-dob-hint');
-  if (dobHint) dobHint.textContent = hasDob ? 'On file (hidden for privacy). Leave empty to keep it, or enter a new date to change it.' : '';
+  if (dobHint) dobHint.textContent = dateOfBirth ? 'Only you (the owner) can see dates of birth.' : hasDob ? 'On file (hidden for privacy). Leave empty to keep it, or enter a new date to change it.' : '';
   save.disabled = false;
   save.textContent = 'Save';
   const state = { confirmed: false };
