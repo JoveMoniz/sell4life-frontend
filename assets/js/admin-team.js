@@ -188,7 +188,11 @@ async function runSearch() {
       ${u.canAdd
         ? `<button type="button" class="tm-btn primary" data-add="${esc(u.id)}" data-name="${esc(u.email)}">Add to team</button>
            <span class="tm-msg" data-addmsg="${esc(u.id)}"></span>`
-        : `<span class="tm-why">Can't add: ${esc(u.reason)}</span>`}
+        : u.reasonCode === 'UNVERIFIED'
+          ? `<span class="tm-unverified">⚠ Email not verified. They must click the link in the verification email before they can be added.</span>
+             <button type="button" class="tm-btn" data-verify="${esc(u.id)}" data-name="${esc(u.email)}">Send verification email</button>
+             <span class="tm-msg" data-addmsg="${esc(u.id)}"></span>`
+          : `<span class="tm-why">Can't add: ${esc(u.reason)}</span>`}
     </div>`).join('');
     out.innerHTML = inviteRow + rows || (isEmail ? '' : '<p class="tm-muted">No accounts found. To invite someone new, type their full email address.</p>');
   } catch (err) {
@@ -199,6 +203,23 @@ async function runSearch() {
 document.getElementById('tm-results').addEventListener('click', async (e) => {
   const inv = e.target.closest('[data-invite]');
   if (inv) { sendInvitation(inv.dataset.invite, inv); return; }
+  const ver = e.target.closest('[data-verify]');
+  if (ver) {
+    const vmsg = document.querySelector(`[data-addmsg="${CSS.escape(ver.dataset.verify)}"]`);
+    if (!await window.showConfirm(`Send the verification email to <strong>${esc(ver.dataset.name)}</strong>? When they click the link, search again and they can be added.`)) return;
+    ver.disabled = true;
+    try {
+      const data = await jsonOrError(await authFetch(`${API}/admin/team/search/${encodeURIComponent(ver.dataset.verify)}/send-verification`, { method: 'POST' }));
+      if (data.alreadyVerified) { runSearch(); return; }
+      vmsg.textContent = data.emailSent ? 'Sent. Ask them to check their inbox (and spam).' : 'Could not send the email. Try again later.';
+      vmsg.style.color = data.emailSent ? '#166534' : '#b91c1c';
+      loadActivity();
+    } catch (err) {
+      vmsg.textContent = err.message; vmsg.style.color = '#b91c1c';
+      ver.disabled = false;
+    }
+    return;
+  }
   const btn = e.target.closest('[data-add]');
   if (!btn) return;
   const id = btn.dataset.add;
