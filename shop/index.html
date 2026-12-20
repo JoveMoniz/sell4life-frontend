@@ -32,13 +32,13 @@
          the shop-controls-pending class — shop.js only ever needs to *show*
          it, so there's no window where it's visible before JS decides the
          mode (was causing a flash of the category pills on load). -->
-    <div class="shop-controls shop-controls-pending">
+    <div class="shop-controls shop-controls-pending" data-filter-reset>
       <div class="shop-cat-pills-outer">
         <button type="button" class="shop-cat-pills-arrow arrow-left" id="shop-cat-pills-left" aria-label="Scroll categories left">‹</button>
         <div id="shop-cat-pills" class="shop-cat-pills"></div>
         <button type="button" class="shop-cat-pills-arrow arrow-right" id="shop-cat-pills-right" aria-label="Scroll categories right">›</button>
       </div>
-      <div class="shop-controls-right">
+      <div class="shop-controls-right" data-filter-reset-here>
         <div id="shop-active-filter" class="shop-active-filter">
           Showing: <span id="shop-filter-label"></span>
           <button type="button" id="shop-clear-filter" class="shop-clear-btn">× Clear</button>
@@ -84,6 +84,7 @@
         <a href="/vendor-tax-guide/">Vendor Tax Guide</a>
       </nav>
     </noscript>
+    <script src="/assets/js/filter-reset.js?v=20261221a" defer></script>
   </body>
 </html>
 

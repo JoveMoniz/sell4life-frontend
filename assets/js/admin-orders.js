@@ -532,6 +532,7 @@ document.addEventListener('click', (e) => {
   const idBtn = e.target.closest('.quick-search-id');
   if (idBtn) {
     currentQuery = idBtn.dataset.id;
+    if (searchInput) searchInput.value = 'S4L-' + String(currentQuery).replace(/^S4L-/i, '');
     currentPage = 1;
     loadOrders(currentPage, currentQuery, currentStatus);
     return;
@@ -540,6 +541,7 @@ document.addEventListener('click', (e) => {
   const emailBtn = e.target.closest('.quick-search-email');
   if (emailBtn) {
     currentQuery = emailBtn.dataset.email;
+    if (searchInput) searchInput.value = currentQuery;
     currentPage = 1;
     loadOrders(currentPage, currentQuery, currentStatus);
   }

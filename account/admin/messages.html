@@ -49,7 +49,7 @@
 
     <div class="am-body">
       <p class="am-note">Read-only — for reviewing buyer/seller conversations in a dispute. Admin cannot reply or respond to offers here.</p>
-      <div class="am-toolbar">
+      <div class="am-toolbar" data-filter-reset>
         <input type="text" id="am-search" class="am-search" placeholder="Search by buyer, seller, or product…" />
       </div>
       <div id="am-root"><p class="msg-empty">Loading…</p></div>
@@ -61,5 +61,6 @@
     <script src="/assets/js/require-admin.js"></script>
     <script type="module" src="/assets/js/admin-messages.js?v=20261217a"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
+    <script src="/assets/js/filter-reset.js?v=20261221a" defer></script>
   </body>
 </html>

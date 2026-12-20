@@ -292,7 +292,7 @@
       </section>
 
       <!-- STATUS TABS -->
-      <div class="py-tabs">
+      <div class="py-tabs" data-filter-reset>
         <button type="button" class="py-tab-btn py-tab-avail" data-status="available">Available to pay</button>
         <button type="button" class="py-tab-btn" data-status="requested">Requested</button>
         <button type="button" class="py-tab-btn" data-status="paid">Paid</button>
@@ -302,7 +302,7 @@
       <div id="filterCount" class="filter-count"></div>
 
       <!-- PERIOD FILTER -->
-      <div class="py-tabs" id="py-period-tabs">
+      <div class="py-tabs" id="py-period-tabs" data-filter-reset>
         <button type="button" class="py-tab-btn active" data-period="all">All Time</button>
         <button type="button" class="py-tab-btn" data-period="today">Today</button>
         <button type="button" class="py-tab-btn" data-period="yesterday">Yesterday</button>
@@ -367,5 +367,6 @@
     <script src="/assets/js/require-admin.js"></script>
     <script type="module" src="/assets/js/admin-payouts.js?v=20261219c"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
+    <script src="/assets/js/filter-reset.js?v=20261221a" defer></script>
   </body>
 </html>

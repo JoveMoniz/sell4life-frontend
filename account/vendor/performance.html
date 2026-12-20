@@ -104,7 +104,7 @@
           <a href="/account/vendor/dashboard.html" class="vendor-back-link"> ← Back to dashboard</a>
           <h1 class="vendor-title">Performance</h1>
 
-          <div class="period-filter">
+          <div class="period-filter" data-filter-reset>
             <button type="button" class="period-btn" data-period="week">This Week</button>
             <button type="button" class="period-btn active" data-period="month">This Month</button>
             <button type="button" class="period-btn" data-period="quarter">This Quarter</button>
@@ -178,5 +178,6 @@
     <script>
       window.__pageScripts = ['/assets/js/vendor-performance.js'];
     </script>
+    <script src="/assets/js/filter-reset.js?v=20261221a" defer></script>
   </body>
 </html>
