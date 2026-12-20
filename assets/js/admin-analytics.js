@@ -570,6 +570,7 @@ function furthestStage(events) {
 const PUBLIC_ACCOUNT_PAGES = new Set([
   '/account/signin.html', '/account/register.html', '/account/forgot-password.html',
   '/account/reset-password.html', '/account/verify-email.html', '/account/staff-invite.html',
+  '/account/confirm-email.html',
 ]);
 function isGatedAccountPath(path) {
   return !!path && path.startsWith('/account/') && !PUBLIC_ACCOUNT_PAGES.has(path);

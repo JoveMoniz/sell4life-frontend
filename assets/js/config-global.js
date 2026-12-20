@@ -140,7 +140,7 @@
     const PUBLIC_ACCOUNT_PAGES = [
       '/account/signin.html', '/account/register.html', '/account/forgot-password.html',
       '/account/reset-password.html', '/account/verify-email.html', '/account/admin/signin.html',
-      '/account/staff-invite.html',
+      '/account/staff-invite.html', '/account/confirm-email.html',
     ];
     // Wrong-password answers from these are not "your login expired".
     const CREDENTIAL_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/logout'];
