@@ -49,8 +49,19 @@ async function loadMembers() {
 function renderMembers(members) {
   const tbody = document.getElementById('tm-members');
   document.getElementById('tm-count').textContent = `(${members.length})`;
+  // Staff can't be sellers. Accounts that are both (from before the rule)
+  // are flagged so the owner can decide: remove from team or close the store.
+  const conflicts = members.filter((m) => m.store);
+  const banner = document.getElementById('tm-conflicts');
+  if (banner) {
+    banner.hidden = !conflicts.length;
+    banner.textContent = conflicts.length
+      ? `${conflicts.length === 1 ? '1 team member also owns' : `${conflicts.length} team members also own`} a seller store. Staff can't be sellers: remove them from the team, or close the store on the Vendors page.`
+      : '';
+  }
   tbody.innerHTML = members.map((m) => {
-    const who = `<strong>${esc(m.name || m.username || m.email)}</strong>${m.isOwner ? '<span class="tm-pill owner">Owner</span>' : ''}<br><small>${esc(m.email)}</small>`;
+    const who = `<strong>${esc(m.name || m.username || m.email)}</strong>${m.isOwner ? '<span class="tm-pill owner">Owner</span>' : ''}<br><small>${esc(m.email)}</small>` +
+      (m.store ? `<div class="tm-conflict">⚠ Also owns seller store <a href="/account/admin/vendors.html?q=${encodeURIComponent(m.store.name)}"><strong>${esc(m.store.name || 'unnamed')}</strong></a> (${esc(m.store.status || 'unknown')}). Staff can't be sellers: remove from the team or close the store.</div>` : '');
     const level = pill(m.level) + (m.levelSaved ? '' : (m.isOwner ? '' : '<br><small>made before levels existed</small>'));
     const added = m.addedAt ? `${fmtDate(m.addedAt)}${m.addedBy?.email ? `<br><small>by ${esc(m.addedBy.email)}</small>` : ''}` : '<span class="tm-muted">—</span>';
     const last = m.lastActionAt ? fmtWhen(m.lastActionAt) : '<span class="tm-muted">—</span>';
