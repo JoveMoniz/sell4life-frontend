@@ -57,14 +57,49 @@ const S4L_LEVELS = ['support', 'operations', 'finance', 'full'];
       const level = data.user.adminLevel || 'full';
       window.S4L_ADMIN = { level, isOwner: !!data.user.isOwner, name: data.user.name || data.user.username || '', email: data.user.email || '' };
       document.documentElement.dataset.adminLevel = level;
+      const showChip = () => {
+        // Who is signed in, on every admin page. The dashboard has its own
+        // larger panel (#admin-whoami), so it doesn't need this.
+        if (document.getElementById('admin-whoami') || document.querySelector('.s4l-admin-chip')) return;
+        const A = window.S4L_ADMIN;
+        const LBL = { support: 'Support', operations: 'Operations', finance: 'Finance', full: 'Full admin' };
+        const CLR = { support: '#e0f2fe;color:#075985', operations: '#fef3c7;color:#92400e', finance: '#dcfce7;color:#166534', full: '#ede9fe;color:#5b21b6' };
+        const chip = document.createElement('div');
+        chip.className = 's4l-admin-chip';
+        chip.title = 'Signed in as ' + (A.email || A.name) + ' · ' + (LBL[A.level] || A.level) + (A.isOwner ? ' · Owner' : '');
+        chip.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;color:#374151;white-space:nowrap;max-width:260px';
+        const who = document.createElement('span');
+        who.textContent = A.name || A.email;
+        who.style.cssText = 'overflow:hidden;text-overflow:ellipsis;font-weight:600';
+        const pill = document.createElement('span');
+        pill.textContent = (LBL[A.level] || A.level) + (A.isOwner ? ' · Owner' : '');
+        pill.style.cssText = 'background:' + (CLR[A.level] || CLR.full) + ';border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;flex-shrink:0';
+        chip.append(who, pill);
+
+        const top = document.querySelector('.admin-top');
+        const logout = document.getElementById('logoutBtn');
+        if (top && logout && logout.parentElement === top) {
+          // Keep the top bar's 3 columns: label + Log out share the last one.
+          const wrap = document.createElement('div');
+          wrap.className = 's4l-admin-topright';
+          // order:3 keeps it last in the phone layout (admin.css orders #logoutBtn 3 there)
+          wrap.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;max-width:60vw;order:3';
+          top.insertBefore(wrap, logout);
+          wrap.append(chip, logout);
+        } else {
+          chip.style.cssText += ';position:fixed;top:8px;right:12px;z-index:50;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:3px 8px;box-shadow:0 1px 3px rgba(0,0,0,.08)';
+          document.body.appendChild(chip);
+        }
+      };
       const applyLevel = () => {
         const rank = S4L_LEVELS.indexOf(level);
         document.querySelectorAll('[data-min-level]').forEach((el) => {
           if (S4L_LEVELS.indexOf(el.dataset.minLevel) > rank) el.style.display = 'none';
         });
       };
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyLevel);
-      else applyLevel();
+      const onReady = () => { applyLevel(); showChip(); };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady);
+      else onReady();
       document.dispatchEvent(new CustomEvent('s4l-admin-ready', { detail: window.S4L_ADMIN }));
       document.documentElement.style.visibility = '';
     })
