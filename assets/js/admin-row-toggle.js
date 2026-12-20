@@ -21,7 +21,9 @@
     css.textContent = TABLES.map(t =>
       `#${t.tbody} > tr:not(.order-details-row){cursor:pointer}` +
       `#${t.tbody} > tr:not(.order-details-row):hover > td{background:#f3f6f9}` +
-      `#${t.tbody} > tr.s4l-row-open > td{background:#eef6f6}`
+      `#${t.tbody} > tr.s4l-row-open > td{background:#eef6f6}` +
+      // "Close" stands out from "View": solid teal (beats the buttons' inline white)
+      `#${t.tbody} > tr.s4l-row-open ${t.view}{background:#0b6b6a!important;color:#fff!important;border-color:#0b6b6a!important}`
     ).join('');
     document.head.appendChild(css);
   }
