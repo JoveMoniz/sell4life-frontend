@@ -89,7 +89,7 @@ function renderVendorsTable(vendors) {
         ${escHtml(v.storeName || 'No Name')}
         <strong style="font-family:monospace;font-size:0.72rem;color:#6b7280;margin-left:4px">${shortVId}</strong>
       </td>
-      <td>${escHtml(v.userId?.email || 'No email')}</td>
+      <td>${escHtml(v.userId?.email || 'No email')}${v.userId?.role === 'admin' ? ' <span title="This account is on the admin team. Staff can&#39;t be sellers: remove them from the team or close this store." style="display:inline-block;padding:1px 7px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:11px;font-weight:700;white-space:nowrap">staff account</span>' : ''}</td>
       <td><span class="status status-${v.status}">${v.status}</span></td>
       <td>${v.orders || 0}</td>
       <td>£${(v.grossRevenue || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
@@ -677,7 +677,12 @@ document.addEventListener('click', (e) => {
 /* =========================================
    INIT
 ========================================= */
-loadVendors();
+// ?q= opens the page with a search already filled in (linked from the Team page).
+{
+  const initialQ = (new URLSearchParams(location.search).get('q') || '').trim();
+  if (initialQ && searchInput) searchInput.value = initialQ;
+  loadVendors(1, initialQ, currentStatus);
+}
 loadPayoutRequests();
 
 /* =========================================

@@ -629,6 +629,10 @@ document.addEventListener('click', (e) => {
   if (!detail) return;
   detail.hidden = !detail.hidden;
   btn.textContent = detail.hidden ? 'Details' : 'Close';
+  // "Close" stands out from "Details": solid teal
+  btn.style.background = detail.hidden ? '#fff' : '#0b6b6a';
+  btn.style.color = detail.hidden ? '' : '#fff';
+  btn.style.borderColor = detail.hidden ? '#d1d5db' : '#0b6b6a';
   btn.closest('tr')?.classList.toggle('an-session-open', !detail.hidden);
 });
 
