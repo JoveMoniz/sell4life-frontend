@@ -127,8 +127,8 @@
             <button type="button" class="vp-bulk-clear" id="btn-bulk-edit-cancel" title="Close"><svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </div>
 
-          <div class="vp-toolbar" id="vp-toolbar" hidden>
-            <div class="vp-toolbar-row">
+          <div class="vp-toolbar" id="vp-toolbar" data-filter-reset hidden>
+            <div class="vp-toolbar-row" data-filter-reset-here>
               <input type="text" id="vp-search" class="vp-search" placeholder="Search products&hellip;" />
               <button type="button" class="vp-filters-toggle" id="vp-filters-toggle" aria-expanded="false" aria-controls="vp-filters-row" title="Cost and shipping-origin filters">
                 Filters<span class="vp-filters-dot" id="vp-filters-dot" hidden></span> <span class="oat-caret">&#9662;</span>
@@ -217,5 +217,6 @@
     <script src="/assets/js/layout.js?v=20261210c"></script>
     <script src="/assets/js/countries.js"></script>
     <script src="/assets/js/vendor-products.js?v=20261210a"></script>
+    <script src="/assets/js/filter-reset.js?v=20261221a" defer></script>
   </body>
 </html>
