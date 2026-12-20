@@ -72,6 +72,9 @@
       .acct-msg { font-size: 13px; }
       .acct-msg.success { color: #15803d; }
       .acct-msg.error   { color: #b91c1c; }
+      .acct-hint { font-size: 12.5px; color: #6b7280; margin: -4px 0 14px; line-height: 1.45; }
+      .acct-pending { background: #fef3cd; border: 1px solid #f0c040; color: #5a4000; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; line-height: 1.45; }
+      .acct-pending button { background: none; border: none; color: #0b6b6a; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; font-size: 13px; }
     </style>
     <style id="s4l-fouc">html{visibility:hidden}</style>
   </head>
@@ -100,13 +103,15 @@
       <!-- Email -->
       <div class="acct-section">
         <div class="acct-section-title">Email Address</div>
+        <p class="acct-hint">We'll email a link to the new address. Your email only changes after that link is clicked, and your current address gets a warning with a "This wasn't me" link.</p>
+        <div class="acct-pending" id="acct-pending" hidden></div>
         <div class="acct-field">
           <label class="acct-label" for="acct-email">New email</label>
           <input class="acct-input" id="acct-email" type="email" autocomplete="off" placeholder="Enter a new email address" />
         </div>
         <div class="acct-field">
           <label class="acct-label" for="acct-email-pass">Current password</label>
-          <input class="acct-input" id="acct-email-pass" type="password" autocomplete="current-password" />
+          <input class="acct-input" id="acct-email-pass" type="password" autocomplete="off" readonly data-nofill />
         </div>
         <div class="acct-save-bar">
           <button class="acct-save-btn" id="save-email">Update Email</button>
@@ -117,9 +122,10 @@
       <!-- Password -->
       <div class="acct-section">
         <div class="acct-section-title">Change Password</div>
+        <p class="acct-hint">Changing your password signs out every other phone or computer, and we email you to let you know.</p>
         <div class="acct-field">
           <label class="acct-label" for="acct-cur-pass">Current password</label>
-          <input class="acct-input" id="acct-cur-pass" type="password" autocomplete="current-password" />
+          <input class="acct-input" id="acct-cur-pass" type="password" autocomplete="off" readonly data-nofill />
         </div>
         <div class="acct-field">
           <label class="acct-label" for="acct-new-pass">New password</label>
@@ -139,6 +145,6 @@
       const token = localStorage.getItem('s4l_token');
       if (!token) window.location.replace('/account/signin.html');
     </script>
-    <script src="/assets/js/account-settings.js?v=20261210c"></script>
+    <script src="/assets/js/account-settings.js?v=20261221a"></script>
   </body>
 </html>

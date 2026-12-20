@@ -40,7 +40,38 @@ async function loadProfile() {
       nameEl.value = data.name || data.defaultShippingAddress.name;
     }
     if (currentEmailEl && data.email) currentEmailEl.value = data.email;
+    renderPending(data.pendingEmail);
   } catch (_) {}
+}
+
+// The password boxes stay read-only until tapped, so the browser can't
+// silently fill in a saved password for whoever is holding the device.
+document.querySelectorAll('input[data-nofill]').forEach((el) => {
+  const unlock = () => el.removeAttribute('readonly');
+  el.addEventListener('focus', unlock);
+  el.addEventListener('pointerdown', unlock);
+});
+
+function renderPending(p) {
+  const box = document.getElementById('acct-pending');
+  if (!box) return;
+  if (!p || !p.email) { box.hidden = true; box.textContent = ''; return; }
+  box.hidden = false;
+  box.textContent = '';
+  const txt = document.createElement('span');
+  txt.textContent = `Waiting for ${p.email} to confirm. Click the link we sent there to finish. Until then your email doesn't change. `;
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.textContent = 'Cancel this change';
+  cancel.addEventListener('click', async () => {
+    cancel.disabled = true;
+    try {
+      const r = await authFetch(`${API}/account/me/pending-email`, { method: 'DELETE' });
+      if (r.ok) { renderPending(null); setMsg('msg-email', 'Email change cancelled.', 'success'); }
+      else cancel.disabled = false;
+    } catch (_) { cancel.disabled = false; }
+  });
+  box.append(txt, cancel);
 }
 
 // Save name
@@ -108,7 +139,8 @@ document.getElementById('save-email').addEventListener('click', async () => {
     if (!res.ok) {
       setMsg('msg-email', data.error || 'Update failed.', 'error');
     } else {
-      setMsg('msg-email', 'Email updated.', 'success');
+      setMsg('msg-email', `Check ${email} and click the link to finish.`, 'success');
+      renderPending(data.pendingEmail || { email });
       document.getElementById('acct-email').value = '';
       document.getElementById('acct-email-pass').value = '';
     }
@@ -149,7 +181,9 @@ document.getElementById('save-password').addEventListener('click', async () => {
     if (!res.ok) {
       setMsg('msg-password', data.error || 'Update failed.', 'error');
     } else {
-      setMsg('msg-password', 'Password updated.', 'success');
+      // This device gets a fresh sign-in; every other device is signed out.
+      if (data.token) localStorage.setItem('s4l_token', data.token);
+      setMsg('msg-password', 'Password updated. Other devices have been signed out.', 'success');
       document.getElementById('acct-cur-pass').value = '';
       document.getElementById('acct-new-pass').value = '';
     }
