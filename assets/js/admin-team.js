@@ -78,7 +78,7 @@ function renderMembers(members) {
     const self = String(m.id) === String(me.id);
     const canDetails = self || (!m.isOwner && (m.level !== 'full' || me.isOwner));
     const detailsBtn = canDetails
-      ? ` <button type="button" class="tm-btn" data-act="details" data-id="${esc(m.id)}" data-name="${esc(m.email)}" data-legal="${esc(m.profile?.legalName || '')}" data-phone="${esc(m.profile?.phone || '')}">${m.profile?.complete ? 'Details' : 'Add details'}</button>`
+      ? ` <button type="button" class="tm-btn" data-act="details" data-id="${esc(m.id)}" data-name="${esc(m.email)}" data-legal="${esc(m.profile?.legalName || '')}" data-phone="${esc(m.profile?.phone || '')}" data-hasdob="${m.profile?.complete ? '1' : ''}">${m.profile?.complete ? 'Details' : 'Add details'}</button>`
       : '';
     let change;
     if (m.isOwner) change = `<div class="tm-actions"><span class="tm-muted">The owner can't be changed</span>${self ? detailsBtn : ''}<span class="tm-msg" data-msg="${esc(m.id)}"></span></div>`;
@@ -107,7 +107,7 @@ document.getElementById('tm-members').addEventListener('click', async (e) => {
     if (btn.dataset.act === 'details') {
       const details = await askDetails({
         title: `Staff details: ${name}`,
-        legalName: btn.dataset.legal, phone: btn.dataset.phone,
+        legalName: btn.dataset.legal, phone: btn.dataset.phone, hasDob: btn.dataset.hasdob === '1',
         submit: (d) => authFetch(`${API}/admin/team/${encodeURIComponent(id)}/profile`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d),
         }),
@@ -307,7 +307,7 @@ async function loadActivity() {
    askDetails({ title, legalName, phone, submit(details) → Response })
    resolves to the saved details, or null if cancelled.
 ====================================================== */
-function askDetails({ title, legalName = '', phone = '', submit }) {
+function askDetails({ title, legalName = '', phone = '', hasDob = false, submit }) {
   const dlg = document.getElementById('tm-details-dlg');
   const form = document.getElementById('tm-details-form');
   const err = document.getElementById('tm-d-err');
@@ -316,6 +316,8 @@ function askDetails({ title, legalName = '', phone = '', submit }) {
   document.getElementById('tm-details-title').textContent = title;
   f.name.value = legalName; f.dob.value = ''; f.phone.value = phone; err.textContent = '';
   f.dob.max = new Date().toISOString().slice(0, 10);
+  const dobHint = document.getElementById('tm-d-dob-hint');
+  if (dobHint) dobHint.textContent = hasDob ? 'On file (hidden for privacy). Leave empty to keep it, or enter a new date to change it.' : '';
   save.disabled = false;
   save.textContent = 'Save';
   const state = { confirmed: false };
@@ -328,7 +330,7 @@ function askDetails({ title, legalName = '', phone = '', submit }) {
     form.onsubmit = async (e) => {
       e.preventDefault();
       const d = { legalName: f.name.value.trim(), dateOfBirth: f.dob.value, phone: f.phone.value.trim() };
-      if (!d.legalName || !d.dateOfBirth || !d.phone) { err.textContent = 'Fill in all three fields.'; return; }
+      if (!d.legalName || (!d.dateOfBirth && !hasDob) || !d.phone) { err.textContent = hasDob ? 'Fill in the legal name and phone.' : 'Fill in all three fields.'; return; }
       save.disabled = true; err.textContent = '';
       try {
         const res = await submit(d, state);
