@@ -1023,6 +1023,24 @@ function initEmailVerificationBanner() {
     <button class="s4l-verify-dismiss" id="verifyDismissBtn" title="Dismiss">×</button>`;
   document.body.insertBefore(bar, document.body.firstChild);
 
+  // The saved copy of the user only learns about verification when the link
+  // is opened in this same browser. Ask the server, and hide the banner if
+  // the account was verified elsewhere (another device, an email app, etc).
+  fetch(`${window.API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d || !d.user || d.user.emailVerified !== true) return;
+      try {
+        const cached = JSON.parse(localStorage.getItem('s4l_user') || 'null');
+        if (cached) {
+          cached.emailVerified = true;
+          localStorage.setItem('s4l_user', JSON.stringify(cached));
+        }
+      } catch {}
+      bar.remove();
+    })
+    .catch(() => {});
+
   document.getElementById('verifyDismissBtn').addEventListener('click', () => {
     sessionStorage.setItem('s4l_verify_dismissed', '1');
     bar.remove();
