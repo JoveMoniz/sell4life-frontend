@@ -10,6 +10,20 @@
     <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
 
     <link rel="stylesheet" href="/assets/css/admin.css?v=20261210b" />
+    <style>
+      .admin-whoami { text-align: center; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; background: #fafafa; }
+      .admin-whoami .aw-label { font-size: 12px; color: #6b7280; margin-bottom: 2px; }
+      .admin-whoami .aw-name { font-weight: 700; color: #111827; }
+      .admin-whoami .aw-owner { background: #111827; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 11px; margin-left: 4px; }
+      .admin-whoami .aw-email { font-size: 12px; color: #6b7280; }
+      .admin-whoami .aw-level-row { margin-top: 6px; }
+      .admin-whoami .aw-level { border-radius: 10px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+      .admin-whoami .aw-support { background: #e0f2fe; color: #075985; }
+      .admin-whoami .aw-operations { background: #fef3c7; color: #92400e; }
+      .admin-whoami .aw-finance { background: #dcfce7; color: #166534; }
+      .admin-whoami .aw-full { background: #ede9fe; color: #5b21b6; }
+      .admin-whoami .aw-allows { font-size: 12px; color: #6b7280; margin-top: 6px; line-height: 1.4; }
+    </style>
     <title>Admin Dashboard</title>
   </head>
 
@@ -28,11 +42,13 @@
     <div class="dashboard-wrapper">
       <h1>Admin Dashboard</h1>
 
+      <div id="admin-whoami" class="admin-whoami" hidden></div>
+
       <ul class="dashboard-nav">
-        <li><a href="/account/admin/orders.html">Orders</a></li>
-        <li><a href="/account/admin/analytics.html">Traffic &amp; Analytics</a></li>
-        <li><a href="/account/admin/users.html">Users</a></li>
-        <li>
+        <li data-min-level="support"><a href="/account/admin/orders.html">Orders</a></li>
+        <li data-min-level="operations"><a href="/account/admin/analytics.html">Traffic &amp; Analytics</a></li>
+        <li data-min-level="support"><a href="/account/admin/users.html">Users</a></li>
+        <li data-min-level="support">
           <a href="/account/admin/vendors.html">
             Vendors
             <span id="badge-vendors" class="dash-badge dash-badge--hidden"></span>
@@ -41,15 +57,16 @@
             &nbsp;·&nbsp;<span id="badge-payouts" class="dash-badge-secondary"></span> payout request<span id="badge-payouts-plural">s</span> pending
           </span>
         </li>
-        <li><a href="/account/admin/financials.html">Platform Financials</a></li>
-        <li><a href="/account/admin/expenses.html">Platform Expenses</a></li>
-        <li><a href="/account/admin/payouts.html">Payouts</a></li>
-        <li><a href="/account/admin/fees.html">Fee Management</a></li>
-        <li><a href="/account/admin/emails.html">Marketing Emails</a></li>
-        <li><a href="/account/admin/reviews.html">Reviews &amp; Ratings</a></li>
-        <li><a href="/account/admin/disputes.html">Chargebacks</a></li>
-        <li><a href="/account/admin/messages.html">Messages</a></li>
-        <li><a href="/account/admin/hmrc-reports.html">HMRC Reports</a></li>
+        <li data-min-level="finance"><a href="/account/admin/financials.html">Platform Financials</a></li>
+        <li data-min-level="finance"><a href="/account/admin/expenses.html">Platform Expenses</a></li>
+        <li data-min-level="finance"><a href="/account/admin/payouts.html">Payouts</a></li>
+        <li data-min-level="full"><a href="/account/admin/fees.html">Fee Management</a></li>
+        <li data-min-level="full"><a href="/account/admin/emails.html">Marketing Emails</a></li>
+        <li data-min-level="operations"><a href="/account/admin/reviews.html">Reviews &amp; Ratings</a></li>
+        <li data-min-level="finance"><a href="/account/admin/disputes.html">Chargebacks</a></li>
+        <li data-min-level="support"><a href="/account/admin/messages.html">Messages</a></li>
+        <li data-min-level="finance"><a href="/account/admin/hmrc-reports.html">HMRC Reports</a></li>
+        <li data-min-level="full"><a href="/account/admin/team.html">Team &amp; Access</a></li>
       </ul>
 
       <button id="logoutBtn">Log out</button>
@@ -59,6 +76,33 @@
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
     <script src="/assets/js/require-admin.js"></script>
+    <script>
+      // Who is signed in, their level and what it allows (from /auth/me via require-admin.js)
+      (function () {
+        var LABELS = { support: 'Support', operations: 'Operations', finance: 'Finance', full: 'Full admin' };
+        var ALLOWS = {
+          support: 'See orders, users, sellers and messages. Resend order emails.',
+          operations: 'Support, plus cancel items, handle returns, manage sellers and listings, ban users, analytics.',
+          finance: 'Operations, plus refunds, payouts, financials, expenses, chargebacks and HMRC.',
+          full: 'Everything, including fees, settings and the team.'
+        };
+        function render(a) {
+          var el = document.getElementById('admin-whoami');
+          if (!el || !a) return;
+          var esc = window.escHtml || function (x) { return String(x || ''); };
+          var lvl = a.level || 'full';
+          el.innerHTML =
+            '<div class="aw-label">Signed in as</div>' +
+            '<div class="aw-name">' + esc(a.name || a.email) + (a.isOwner ? ' <span class="aw-owner">Owner</span>' : '') + '</div>' +
+            (a.name && a.email ? '<div class="aw-email">' + esc(a.email) + '</div>' : '') +
+            '<div class="aw-level-row"><span class="aw-level aw-' + esc(lvl) + '">' + esc(LABELS[lvl] || lvl) + '</span></div>' +
+            '<div class="aw-allows">' + esc(ALLOWS[lvl] || '') + '</div>';
+          el.hidden = false;
+        }
+        if (window.S4L_ADMIN) render(window.S4L_ADMIN);
+        document.addEventListener('s4l-admin-ready', function (e) { render(e.detail); });
+      })();
+    </script>
     <script src="/assets/js/admin-dashboard.js?v=20260904a"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
   </body>

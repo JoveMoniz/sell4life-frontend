@@ -79,19 +79,15 @@ async function loadUsers(query = '', page = 1) {
         ${escHtml(user.email || '—')}
         <strong style="font-family:monospace;font-size:0.72rem;color:#6b7280;margin-left:4px">${shortUId}</strong>
       </td>
-      <td>
-        <select class="role-select" data-user-id="${user._id}">
-          <option value="user"  ${user.role === 'user'  ? 'selected' : ''}>user</option>
-          <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>admin</option>
-        </select>
-      </td>
+      <td>${user.role === 'admin'
+        ? '<a href="/account/admin/team.html" title="Staff access is managed on the Team page" style="color:#6d28d9;font-weight:600;text-decoration:none">staff ↗</a>'
+        : escHtml(user.role || 'user')}</td>
       <td>${accountType}</td>
       <td><span class="status-pill ${statusClass}">${status}</span></td>
       <td>${createdDate}</td>
       <td>
-        <button class="save-btn" data-user-id="${user._id}">Save</button>
         <button class="view-user-btn" data-id="${user._id}"
-          style="margin-left:6px;padding:4px 10px;border:1px solid #d1d5db;border-radius:4px;background:#fff;cursor:pointer;font-size:0.8rem">
+          style="padding:4px 10px;border:1px solid #d1d5db;border-radius:4px;background:#fff;cursor:pointer;font-size:0.8rem">
           View
         </button>
       </td>`;
@@ -198,15 +194,6 @@ function buildUserPanel(user) {
       </div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:12px;border-top:1px solid #e5e7eb">
-        <select class="role-select-inline" data-user-id="${user._id}"
-          style="padding:5px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:0.82rem">
-          <option value="user"  ${user.role === 'user'  ? 'selected' : ''}>user</option>
-          <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>admin</option>
-        </select>
-        <button class="save-role-inline-btn" data-user-id="${user._id}"
-          style="padding:5px 12px;background:#111;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.82rem">
-          Save role
-        </button>
         ${banBtn}
         <a href="/account/admin/buyer-orders.html?id=${user._id}" target="_blank"
           style="padding:5px 12px;border:1px solid #d1d5db;border-radius:4px;background:#fff;font-size:0.82rem;color:#374151;text-decoration:none;margin-left:auto">
@@ -220,26 +207,6 @@ function buildUserPanel(user) {
    CLICK HANDLER (delegated)
 ================================ */
 document.getElementById('usersTable').addEventListener('click', async e => {
-  // Save role (table row select)
-  const saveBtn = e.target.closest('.save-btn');
-  if (saveBtn) {
-    const userId = saveBtn.dataset.userId;
-    const select = document.querySelector(`.role-select[data-user-id="${userId}"]`);
-    if (!select) return;
-    await saveRole(userId, select.value, saveBtn);
-    return;
-  }
-
-  // Save role (inline panel)
-  const saveInlineBtn = e.target.closest('.save-role-inline-btn');
-  if (saveInlineBtn) {
-    const userId = saveInlineBtn.dataset.userId;
-    const select = saveInlineBtn.closest('div').querySelector(`.role-select-inline[data-user-id="${userId}"]`);
-    if (!select) return;
-    await saveRole(userId, select.value, saveInlineBtn);
-    return;
-  }
-
   // Ban
   const banBtn = e.target.closest('.user-ban-btn');
   if (banBtn) {
@@ -351,41 +318,6 @@ async function loadAddressFallback(userId) {
       <div style="font-size:0.75rem;color:#9ca3af;margin-top:2px">From order ${order.displayId} — not saved as default</div>`;
   } catch {
     el.textContent = 'No address saved';
-  }
-}
-
-/* ================================
-   SAVE ROLE (shared)
-================================ */
-async function saveRole(userId, newRole, btn) {
-  btn.disabled    = true;
-  btn.textContent = '...';
-  try {
-    const res  = await authFetch(`${API}/admin/users/${userId}/role`, {
-      method:  'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ role: newRole }),
-    });
-    const data = await res.json();
-
-    if (!res.ok) { await showAlert(data.error || 'Failed to update role'); return; }
-
-    if (data.requiresReauth) {
-      await showAlert('Your role changed. Please sign in again.');
-      const returnTo = window.location.pathname + window.location.search;
-      localStorage.clear();
-      localStorage.setItem('postLoginRedirect', returnTo);
-      window.location.href = '/account/admin/signin.html';
-      return;
-    }
-
-    await showAlert('Role updated. User must sign out and sign in again.');
-    loadUsers(currentQuery, currentPage);
-  } catch (err) {
-    console.error('Update error:', err);
-  } finally {
-    btn.disabled    = false;
-    btn.textContent = btn.classList.contains('save-role-inline-btn') ? 'Save role' : 'Save';
   }
 }
 

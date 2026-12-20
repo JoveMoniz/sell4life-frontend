@@ -1,8 +1,44 @@
 // ======================================================
-// SELL4LIFE ADMIN GUARD — v20260521b
+// SELL4LIFE ADMIN GUARD — v20261220a
 // Hides page until /auth/me confirms admin role,
 // then shows it — or redirects to admin sign-in.
+// Also: knows the admin's trust level (window.S4L_ADMIN), hides
+// [data-min-level] elements above it, and explains when the server
+// refuses something for being above that level (code ADMIN_LEVEL).
 // ======================================================
+
+const S4L_LEVELS = ['support', 'operations', 'finance', 'full'];
+
+/* When the server refuses a request for being above this admin's level:
+   an action (POST/PATCH/…) gets a dialog saying why; a page load (GET)
+   gets one quiet banner at the top instead of a pile of dialogs. */
+(() => {
+  const origFetch = window.fetch.bind(window);
+  let bannerShown = false;
+  window.fetch = async (input, init) => {
+    const res = await origFetch(input, init);
+    if (res.status === 403) {
+      res.clone().json().then((data) => {
+        if (data?.code !== 'ADMIN_LEVEL') return;
+        const method = String(init?.method || (input && input.method) || 'GET').toUpperCase();
+        if (method !== 'GET') {
+          (window.showAlert || window.alert)(data.error);
+        } else if (!bannerShown) {
+          bannerShown = true;
+          const show = () => {
+            const b = document.createElement('div');
+            b.className = 's4l-level-banner';
+            b.style.cssText = 'background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:8px 14px;margin:8px 16px;border-radius:8px;font-size:13px';
+            b.textContent = 'Part of this page is hidden: ' + data.error;
+            document.body.insertBefore(b, document.body.firstChild);
+          };
+          if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+        }
+      }).catch(() => {});
+    }
+    return res;
+  };
+})();
 
 (() => {
   document.documentElement.style.visibility = 'hidden';
@@ -18,6 +54,18 @@
     })
     .then((data) => {
       if (data.user?.role !== 'admin') throw new Error();
+      const level = data.user.adminLevel || 'full';
+      window.S4L_ADMIN = { level, isOwner: !!data.user.isOwner, name: data.user.name || data.user.username || '', email: data.user.email || '' };
+      document.documentElement.dataset.adminLevel = level;
+      const applyLevel = () => {
+        const rank = S4L_LEVELS.indexOf(level);
+        document.querySelectorAll('[data-min-level]').forEach((el) => {
+          if (S4L_LEVELS.indexOf(el.dataset.minLevel) > rank) el.style.display = 'none';
+        });
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyLevel);
+      else applyLevel();
+      document.dispatchEvent(new CustomEvent('s4l-admin-ready', { detail: window.S4L_ADMIN }));
       document.documentElement.style.visibility = '';
     })
     .catch(() => {
