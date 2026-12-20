@@ -968,8 +968,6 @@ function initEmailVerificationBanner() {
   try { user = JSON.parse(localStorage.getItem('s4l_user') || 'null'); } catch {}
   if (!user) return;
   if (user.emailVerified !== false) return;
-  const VERIFY_ENFORCED_FROM = new Date('2026-06-27T00:00:00Z');
-  if (user.createdAt && new Date(user.createdAt) < VERIFY_ENFORCED_FROM) return;
   if (sessionStorage.getItem('s4l_verify_dismissed') === '1') return;
 
   const style = document.createElement('style');
