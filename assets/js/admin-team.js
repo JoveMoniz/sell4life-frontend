@@ -69,7 +69,7 @@ function renderMembers(members) {
       (m.profile?.complete
         ? `<span class="tm-profile">${esc(m.profile.legalName)}${m.profile.phone ? ' · ' + esc(m.profile.phone) : ''}</span>`
         : '<span class="tm-missing">Staff details missing</span>') +
-      (m.matches || []).map((x) => `<div class="tm-warn">⚠ Possibly also sells as <a href="/account/admin/vendors.html?q=${encodeURIComponent(x.storeName)}"><strong>${esc(x.storeName || 'unnamed')}</strong></a> (${esc(x.status || 'unknown')}) under another account: ${esc(x.reasons.join(', '))}. Check with them; staff can't sell.</div>`).join('') +
+      (m.matches || []).map((x) => `<div class="tm-warn">⚠ Possibly also sells as <a href="/account/admin/vendors.html?q=${encodeURIComponent(x.storeName)}"><strong>${esc(x.storeName || 'unnamed')}</strong></a> (${esc(x.status || 'unknown')}) under another account${x.accountEmail ? ` (${esc(x.accountEmail)})` : ''}: ${esc(x.reasons.join(' and '))}. Check with them; staff can't sell.</div>`).join('') +
       (m.store ? `<div class="tm-conflict">⚠ Also owns seller store <a href="/account/admin/vendors.html?q=${encodeURIComponent(m.store.name)}"><strong>${esc(m.store.name || 'unnamed')}</strong></a> (${esc(m.store.status || 'unknown')}). Staff can't be sellers: remove from the team or close the store.</div>` : '');
     const level = pill(m.level) + (m.levelSaved ? '' : (m.isOwner ? '' : '<br><small>made before levels existed</small>'));
     const added = m.addedAt ? `${fmtDate(m.addedAt)}${m.addedBy?.email ? `<br><small>by ${esc(m.addedBy.email)}</small>` : ''}` : '<span class="tm-muted">—</span>';

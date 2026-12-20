@@ -46,7 +46,7 @@
       .tm-table th { font-size: 11px; text-transform: uppercase; color: #6b7280; font-weight: 600; }
       .tm-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
       .tm-muted { color: #9ca3af; font-size: 12px; }
-      .tm-msg { font-size: 12px; margin-left: 6px; }
+      .tm-msg { font-size: 12px; margin-left: 6px; white-space: pre-line; }
       .tm-log td { font-size: 12px; }
       .tm-log code { font-size: 11px; color: #374151; }
       .tm-warn { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; line-height: 1.4; }
@@ -62,7 +62,7 @@
       .tm-dlg label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin: 10px 0 4px; }
       .tm-dlg .tm-input { width: 100%; box-sizing: border-box; }
       .tm-dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-      .tm-dlg-err { color: #b91c1c; font-size: 12px; min-height: 16px; margin-top: 8px; }
+      .tm-dlg-err { color: #b91c1c; font-size: 12px; min-height: 16px; margin-top: 8px; white-space: pre-line; line-height: 1.45; }
       @media (max-width: 760px) { .tm-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     </style>
   </head>
@@ -169,7 +169,7 @@
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-team.js?v=20261220d"></script>
+    <script type="module" src="/assets/js/admin-team.js?v=20261220e"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
   </body>
 </html>
