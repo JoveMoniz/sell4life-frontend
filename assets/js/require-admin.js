@@ -55,7 +55,7 @@ const S4L_LEVELS = ['support', 'operations', 'finance', 'full'];
     .then((data) => {
       if (data.user?.role !== 'admin') throw new Error();
       const level = data.user.adminLevel || 'full';
-      window.S4L_ADMIN = { level, isOwner: !!data.user.isOwner };
+      window.S4L_ADMIN = { level, isOwner: !!data.user.isOwner, name: data.user.name || data.user.username || '', email: data.user.email || '' };
       document.documentElement.dataset.adminLevel = level;
       const applyLevel = () => {
         const rank = S4L_LEVELS.indexOf(level);

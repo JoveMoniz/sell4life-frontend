@@ -174,28 +174,56 @@ const ACTIONS = [
   [new RegExp(`^/admin/vendors/${ID}/refurbished-badge$`), 'Changed a Verified badge'],
   [/^\/admin\/vendors\/payouts\/manual$/, 'Created a payout request'],
   [/^\/admin\/vendors\/payouts\/run-worker$/, 'Ran the payout worker'],
-  [new RegExp(`^/admin/vendors/payouts/${ID}$`), 'Paid or rejected a payout'],
+  [new RegExp(`^/admin/vendors/payouts/${ID}$`), 'Updated a payout'],
   [new RegExp(`^/admin/users/${ID}/ban$`), 'Banned a user'],
   [new RegExp(`^/admin/users/${ID}/unban$`), 'Unbanned a user'],
   [/^\/admin\/team$/, 'Added someone to the team'],
-  [new RegExp(`^/admin/team/${ID}$`), 'Changed or removed a team member'],
+  [new RegExp(`^/admin/team/${ID}$`), 'Changed a team member\'s level'],
   [/^\/admin\/config\/fees$/, 'Changed fees'],
   [new RegExp(`^/products/${ID}/suspend$`), 'Suspended a listing'],
   [new RegExp(`^/products/${ID}/reinstate$`), 'Reinstated a listing'],
 ];
 
+const FIELD_LABELS = { reason: 'reason', amount: 'amount', quantity: 'qty', qty: 'qty', status: 'status', refundType: 'type', type: 'type', note: 'note', reference: 'ref', level: 'level' };
+
+function fieldsText(entry) {
+  const f = entry.fields || {};
+  const bits = [];
+  for (const [k, v] of Object.entries(f)) {
+    if (k === 'level' && entry.detail) continue; // already in the sentence
+    if (k === 'refurbishedBadge') { bits.push(v ? 'badge on' : 'badge off'); continue; }
+    if (k === 'amount' && typeof v === 'number') { bits.push(`amount £${v.toFixed(2)}`); continue; }
+    bits.push(`${FIELD_LABELS[k] || k}: ${k === 'level' ? (LABELS[v] || v) : v}`);
+  }
+  return bits.map(esc).join(' · ');
+}
+
 function describe(entry) {
-  for (const [re, label, orderGroup] of ACTIONS) {
+  let label = null;
+  let orderId = null;
+  for (const [re, l, orderGroup] of ACTIONS) {
     const m = entry.path.match(re);
     if (!m) continue;
-    if (orderGroup) {
-      const id = m[orderGroup];
-      return `${esc(label)} · <a href="/account/admin/order-details.html?id=${encodeURIComponent(id)}" target="_blank">order</a>`;
-    }
-    if (entry.method === 'DELETE' && /^\/admin\/team\//.test(entry.path)) return 'Removed someone from the team';
-    return esc(label);
+    label = l;
+    if (orderGroup) orderId = m[orderGroup];
+    if (entry.method === 'DELETE' && /^\/admin\/team\//.test(entry.path)) label = 'Removed someone from the team';
+    break;
   }
-  return `<code>${esc(entry.method)} ${esc(entry.path)}</code>`;
+  // The route's own sentence is the most exact; otherwise label + what it acted on.
+  let main = entry.detail ? `<strong>${esc(entry.detail)}</strong>`
+    : label ? `<strong>${esc(label)}</strong>`
+    : `<code>${esc(entry.method)} ${esc(entry.path)}</code>`;
+  const parts = [main];
+  if (entry.target && !entry.detail) {
+    parts.push(orderId
+      ? `<a href="/account/admin/order-details.html?id=${encodeURIComponent(orderId)}" target="_blank">${esc(entry.target)}</a>`
+      : esc(entry.target));
+  } else if (orderId) {
+    parts.push(`<a href="/account/admin/order-details.html?id=${encodeURIComponent(orderId)}" target="_blank">order</a>`);
+  }
+  const ft = fieldsText(entry);
+  if (ft) parts.push(`<span class="tm-muted">${ft}</span>`);
+  return parts.join(' · ');
 }
 
 async function loadActivity() {
