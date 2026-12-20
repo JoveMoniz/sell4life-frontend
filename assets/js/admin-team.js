@@ -54,7 +54,7 @@ function renderMembers(members) {
   // Staff can't be sellers. Accounts that are both (from before the rule)
   // are flagged so the owner can decide: remove from team or close the store.
   const conflicts = members.filter((m) => m.store);
-  const possible = members.filter((m) => !m.store && (m.matches || []).length);
+  const possible = members.filter((m) => !m.store && (m.matches || []).some((x) => !x.reviewed));
   const missing = members.filter((m) => !m.profile?.complete);
   const banner = document.getElementById('tm-conflicts');
   if (banner) {
@@ -70,7 +70,10 @@ function renderMembers(members) {
       (m.profile?.complete
         ? `<span class="tm-profile">${esc(m.profile.legalName)}${m.profile.dateOfBirth ? ' · born ' + esc(fmtDob(m.profile.dateOfBirth)) : ''}${m.profile.phone ? ' · ' + esc(m.profile.phone) : ''}</span>`
         : '<span class="tm-missing">Staff details missing</span>') +
-      (m.matches || []).map((x) => `<div class="tm-warn">⚠ Possibly also sells as <a href="/account/admin/vendors.html?q=${encodeURIComponent(x.storeName)}"><strong>${esc(x.storeName || 'unnamed')}</strong></a> (${esc(x.status || 'unknown')}) under another account${x.accountEmail ? ` (${esc(x.accountEmail)})` : ''}: ${esc(x.reasons.join(' and '))}. Check with them; staff can't sell.</div>`).join('') +
+      (m.matches || []).filter((x) => !x.reviewed).map((x) => `<div class="tm-warn">⚠ Possibly also sells as <a href="/account/admin/vendors.html?q=${encodeURIComponent(x.storeName)}"><strong>${esc(x.storeName || 'unnamed')}</strong></a> (${esc(x.status || 'unknown')}) under another account${x.accountEmail ? ` (${esc(x.accountEmail)})` : ''}: ${esc(x.reasons.join(' and '))}. Check with them; staff can't sell.` +
+        (me.isOwner ? ` <button type="button" class="tm-btn tm-review-btn" data-act="review" data-id="${esc(m.id)}" data-store="${esc(x.storeId)}" data-storename="${esc(x.storeName)}" data-name="${esc(m.email)}">Reviewed, OK</button>` : '') + '</div>').join('') +
+      (m.matches || []).filter((x) => x.reviewed).map((x) => `<div class="tm-reviewed">✓ Reviewed${x.reviewed.by ? ` by ${esc(x.reviewed.by)}` : ''} on ${esc(fmtDate(x.reviewed.at))}: also sells as <a href="/account/admin/vendors.html?q=${encodeURIComponent(x.storeName)}">${esc(x.storeName || 'unnamed')}</a>${x.accountEmail ? ` (${esc(x.accountEmail)})` : ''}: ${esc(x.reasons.join(' and '))}.` +
+        (me.isOwner ? ` <button type="button" class="tm-link-btn" data-act="unreview" data-id="${esc(m.id)}" data-store="${esc(x.storeId)}" data-storename="${esc(x.storeName)}" data-name="${esc(m.email)}">Undo</button>` : '') + '</div>').join('') +
       (m.store ? `<div class="tm-conflict">⚠ Also owns seller store <a href="/account/admin/vendors.html?q=${encodeURIComponent(m.store.name)}"><strong>${esc(m.store.name || 'unnamed')}</strong></a> (${esc(m.store.status || 'unknown')}). Staff can't be sellers: remove from the team or close the store.</div>` : '');
     const level = pill(m.level) + (m.levelSaved ? '' : (m.isOwner ? '' : '<br><small>made before levels existed</small>'));
     const added = m.addedAt ? `${fmtDate(m.addedAt)}${m.addedBy?.email ? `<br><small>by ${esc(m.addedBy.email)}</small>` : ''}` : '<span class="tm-muted">—</span>';
@@ -105,6 +108,22 @@ document.getElementById('tm-members').addEventListener('click', async (e) => {
   const name = btn.dataset.name;
   const msg = document.querySelector(`[data-msg="${CSS.escape(id)}"]`);
   try {
+    if (btn.dataset.act === 'review' || btn.dataset.act === 'unreview') {
+      const store = btn.dataset.store;
+      const review = btn.dataset.act === 'review';
+      const q = review
+        ? `Mark this as reviewed? You've checked that <strong>${esc(name)}</strong> selling as <strong>${esc(btn.dataset.storename)}</strong> is OK. The warning goes away and this is recorded in the activity log. If the match changes, it shows again.`
+        : `Show the warning for <strong>${esc(btn.dataset.storename)}</strong> again?`;
+      if (!await window.showConfirm(q)) return;
+      btn.disabled = true;
+      await jsonOrError(await authFetch(review
+        ? `${API}/admin/team/${encodeURIComponent(id)}/match-reviews`
+        : `${API}/admin/team/${encodeURIComponent(id)}/match-reviews/${encodeURIComponent(store)}`, review
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storeId: store }) }
+        : { method: 'DELETE' }));
+      await Promise.all([loadMembers(), loadActivity()]);
+      return;
+    }
     if (btn.dataset.act === 'details') {
       const details = await askDetails({
         title: `Staff details: ${name}`,
