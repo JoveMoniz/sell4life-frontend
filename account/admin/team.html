@@ -49,6 +49,20 @@
       .tm-msg { font-size: 12px; margin-left: 6px; }
       .tm-log td { font-size: 12px; }
       .tm-log code { font-size: 11px; color: #374151; }
+      .tm-warn { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; line-height: 1.4; }
+      .tm-missing { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 10px; background: #f3f4f6; color: #6b7280; font-size: 11px; font-weight: 600; }
+      .tm-profile { display: block; margin-top: 3px; color: #6b7280; font-size: 12px; }
+      #tm-inv-email { flex: 1 1 240px; }
+      .tm-invites { margin-top: 12px; }
+      .tm-invites[hidden] { display: none; }
+      .tm-dlg { border: none; border-radius: 12px; padding: 0; width: min(440px, calc(100vw - 24px)); box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+      .tm-dlg::backdrop { background: rgba(17,24,39,.45); }
+      .tm-dlg form { padding: 18px; }
+      .tm-dlg h3 { margin: 0 0 4px; font-size: 16px; }
+      .tm-dlg label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin: 10px 0 4px; }
+      .tm-dlg .tm-input { width: 100%; box-sizing: border-box; }
+      .tm-dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+      .tm-dlg-err { color: #b91c1c; font-size: 12px; min-height: 16px; margin-top: 8px; }
       @media (max-width: 760px) { .tm-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     </style>
   </head>
@@ -85,8 +99,25 @@
       </section>
 
       <section class="tm-card">
-        <h2>Add someone to the team</h2>
-        <p class="tm-note">Search by email, username or name. Seller accounts can't be staff, so they need a separate account. The person must have verified their email.</p>
+        <h2>Invite someone to the team</h2>
+        <p class="tm-note">The recommended way. We email them a link that works once and expires in 48 hours. They create a new staff account and enter their own legal name, date of birth and phone. Use an email that doesn't already have a Sell4Life account (e.g. a work address). Staff accounts can never open a store.</p>
+        <div class="tm-search-row">
+          <input type="email" id="tm-inv-email" class="tm-input" placeholder="name@example.com" autocomplete="off" />
+          <select id="tm-inv-level" class="tm-input"></select>
+          <button type="button" class="tm-btn primary" id="tm-inv-send">Send invitation</button>
+          <span class="tm-msg" id="tm-inv-msg"></span>
+        </div>
+        <div class="tm-invites tm-table-wrap" id="tm-invites" hidden>
+          <table class="tm-table">
+            <thead><tr><th>Invited</th><th>Level</th><th>By</th><th>Link</th><th></th></tr></thead>
+            <tbody id="tm-invites-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tm-card">
+        <h2>Add an existing account</h2>
+        <p class="tm-note">For someone who already has a Sell4Life account. Search by email, username or name. You'll enter their legal name, date of birth and phone. Seller accounts can't be staff, and the person must have verified their email.</p>
         <div class="tm-search-row">
           <input type="text" id="tm-search" class="tm-input" placeholder="Search users…" autocomplete="off" />
         </div>
@@ -116,11 +147,29 @@
       </section>
     </div>
 
+    <dialog class="tm-dlg" id="tm-details-dlg">
+      <form method="dialog" id="tm-details-form" novalidate>
+        <h3 id="tm-details-title">Staff details</h3>
+        <p class="tm-note" id="tm-details-note">Used only to make sure staff don't also sell on Sell4Life. Stored encrypted; the date of birth is never shown again.</p>
+        <label for="tm-d-name">Legal name (as on ID)</label>
+        <input class="tm-input" id="tm-d-name" autocomplete="off" maxlength="120" />
+        <label for="tm-d-dob">Date of birth</label>
+        <input class="tm-input" id="tm-d-dob" type="date" />
+        <label for="tm-d-phone">Phone</label>
+        <input class="tm-input" id="tm-d-phone" type="tel" autocomplete="off" maxlength="25" />
+        <div class="tm-dlg-err" id="tm-d-err"></div>
+        <div class="tm-dlg-actions">
+          <button type="button" class="tm-btn" id="tm-d-cancel">Cancel</button>
+          <button type="submit" class="tm-btn primary" id="tm-d-save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="/assets/js/config-global.js"></script>
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-team.js?v=20261220c"></script>
+    <script type="module" src="/assets/js/admin-team.js?v=20261220d"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
   </body>
 </html>

@@ -23,6 +23,7 @@ const noLayoutPages = [
   '/account/forgot-password.html',
   '/account/reset-password.html',
   '/account/verify-email.html',
+  '/account/staff-invite.html',
 ];
 
 const shouldInjectLayout = !noLayoutPages.some((route) => path.includes(route));

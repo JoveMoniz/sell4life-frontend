@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Join the team – Sell4Life</title>
+    <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
+    <link rel="stylesheet" href="/assets/css/auth.css" />
+    <style>
+      .si-intro { font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
+      .si-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #fff; color: #0b6b6a; font-weight: 700; font-size: 12px; }
+      .si-section { font-size: 14px; font-weight: 700; margin: 20px 0 2px; }
+      .si-hint { font-size: 12px; opacity: 0.8; margin: 2px 0 10px; line-height: 1.4; }
+      .si-email { font-weight: 700; word-break: break-all; }
+      .si-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 14px; line-height: 1.4; opacity: 1; }
+      .si-check input { width: auto; margin-top: 3px; flex: 0 0 auto; }
+    </style>
+    <style id="s4l-fouc">html{visibility:hidden}</style>
+  </head>
+  <body class="s4l-loading">
+    <div class="page-auth">
+      <a href="/account/signin.html" class="auth-back">← Sign In</a>
+
+      <h2>Join the Sell4Life team</h2>
+
+      <div class="auth-card">
+        <p class="si-intro" id="intro">Checking your invitation…</p>
+
+        <form id="inviteForm" hidden novalidate>
+          <p class="si-section">Your account</p>
+          <p class="si-hint">Email: <span class="si-email" id="inviteEmail"></span></p>
+
+          <label for="name">Display name</label>
+          <input type="text" id="name" required maxlength="60" autocomplete="name" placeholder="How your name shows in the admin area" />
+
+          <label for="password">Password</label>
+          <input type="password" id="password" required minlength="10" autocomplete="new-password" placeholder="At least 10 characters" />
+
+          <label for="confirmPassword">Confirm password</label>
+          <input type="password" id="confirmPassword" required minlength="10" autocomplete="new-password" placeholder="Repeat your password" />
+
+          <p class="si-section">Your details</p>
+          <p class="si-hint">Used only to check that staff don't also sell on Sell4Life. Stored encrypted and never shown to other staff.</p>
+
+          <label for="legalName">Legal name (as on your ID)</label>
+          <input type="text" id="legalName" required maxlength="120" autocomplete="off" placeholder="First and last name" />
+
+          <label for="dateOfBirth">Date of birth</label>
+          <input type="date" id="dateOfBirth" required />
+
+          <label for="phone">Phone</label>
+          <input type="tel" id="phone" required maxlength="25" autocomplete="tel" placeholder="e.g. 07700 900123" />
+
+          <label class="si-check">
+            <input type="checkbox" id="agree" />
+            <span>I understand this is a staff account. I won't open or run a store on Sell4Life, under this or any other account, while I'm on the team.</span>
+          </label>
+
+          <button type="submit" id="submitBtn">Create my staff account</button>
+        </form>
+        <p id="msg"></p>
+      </div>
+    </div>
+
+    <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/client-info.js"></script>
+    <script src="/assets/js/staff-invite.js?v=20261220a" defer></script>
+  </body>
+</html>

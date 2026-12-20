@@ -40,6 +40,7 @@ async function loadMembers() {
   try {
     const data = await jsonOrError(await authFetch(`${API}/admin/team`));
     me = data.me || me;
+    fillInviteLevels();
     renderMembers(data.members || []);
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="5" class="tm-muted">${esc(err.message)}</td></tr>`;
@@ -52,30 +53,43 @@ function renderMembers(members) {
   // Staff can't be sellers. Accounts that are both (from before the rule)
   // are flagged so the owner can decide: remove from team or close the store.
   const conflicts = members.filter((m) => m.store);
+  const possible = members.filter((m) => !m.store && (m.matches || []).length);
+  const missing = members.filter((m) => !m.profile?.complete);
   const banner = document.getElementById('tm-conflicts');
   if (banner) {
-    banner.hidden = !conflicts.length;
-    banner.textContent = conflicts.length
-      ? `${conflicts.length === 1 ? '1 team member also owns' : `${conflicts.length} team members also own`} a seller store. Staff can't be sellers: remove them from the team, or close the store on the Vendors page.`
-      : '';
+    const lines = [];
+    if (conflicts.length) lines.push(`${conflicts.length === 1 ? '1 team member also owns' : `${conflicts.length} team members also own`} a seller store. Staff can't be sellers: remove them from the team, or close the store on the Vendors page.`);
+    if (possible.length) lines.push(`${possible.length === 1 ? '1 team member looks like' : `${possible.length} team members look like`} the owner of a seller store under another account. Check below.`);
+    if (missing.length) lines.push(`${missing.length === 1 ? '1 team member has' : `${missing.length} team members have`} no staff details yet, so they can't be checked against sellers. Use "Details" to add them.`);
+    banner.hidden = !lines.length;
+    banner.innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join('');
   }
   tbody.innerHTML = members.map((m) => {
     const who = `<strong>${esc(m.name || m.username || m.email)}</strong>${m.isOwner ? '<span class="tm-pill owner">Owner</span>' : ''}<br><small>${esc(m.email)}</small>` +
+      (m.profile?.complete
+        ? `<span class="tm-profile">${esc(m.profile.legalName)}${m.profile.phone ? ' · ' + esc(m.profile.phone) : ''}</span>`
+        : '<span class="tm-missing">Staff details missing</span>') +
+      (m.matches || []).map((x) => `<div class="tm-warn">⚠ Possibly also sells as <a href="/account/admin/vendors.html?q=${encodeURIComponent(x.storeName)}"><strong>${esc(x.storeName || 'unnamed')}</strong></a> (${esc(x.status || 'unknown')}) under another account: ${esc(x.reasons.join(', '))}. Check with them; staff can't sell.</div>`).join('') +
       (m.store ? `<div class="tm-conflict">⚠ Also owns seller store <a href="/account/admin/vendors.html?q=${encodeURIComponent(m.store.name)}"><strong>${esc(m.store.name || 'unnamed')}</strong></a> (${esc(m.store.status || 'unknown')}). Staff can't be sellers: remove from the team or close the store.</div>` : '');
     const level = pill(m.level) + (m.levelSaved ? '' : (m.isOwner ? '' : '<br><small>made before levels existed</small>'));
     const added = m.addedAt ? `${fmtDate(m.addedAt)}${m.addedBy?.email ? `<br><small>by ${esc(m.addedBy.email)}</small>` : ''}` : '<span class="tm-muted">—</span>';
     const last = m.lastActionAt ? fmtWhen(m.lastActionAt) : '<span class="tm-muted">—</span>';
 
+    const self = String(m.id) === String(me.id);
+    const canDetails = self || (!m.isOwner && (m.level !== 'full' || me.isOwner));
+    const detailsBtn = canDetails
+      ? ` <button type="button" class="tm-btn" data-act="details" data-id="${esc(m.id)}" data-name="${esc(m.email)}" data-legal="${esc(m.profile?.legalName || '')}" data-phone="${esc(m.profile?.phone || '')}">${m.profile?.complete ? 'Details' : 'Add details'}</button>`
+      : '';
     let change;
-    if (m.isOwner) change = '<span class="tm-muted">The owner can\'t be changed</span>';
-    else if (String(m.id) === String(me.id)) change = '<span class="tm-muted">That\'s you</span>';
+    if (m.isOwner) change = `<div class="tm-actions"><span class="tm-muted">The owner can't be changed</span>${self ? detailsBtn : ''}<span class="tm-msg" data-msg="${esc(m.id)}"></span></div>`;
+    else if (self) change = `<div class="tm-actions"><span class="tm-muted">That's you</span>${detailsBtn}<span class="tm-msg" data-msg="${esc(m.id)}"></span></div>`;
     else if (m.level === 'full' && !me.isOwner) change = '<span class="tm-muted">Only the owner can change a Full admin</span>';
     else {
       const opts = grantable().map((l) => `<option value="${l}" ${l === m.level ? 'selected' : ''}>${LABELS[l]}</option>`).join('');
       change = `<div class="tm-actions">
         <select class="tm-input tm-level-select" data-id="${esc(m.id)}">${opts}</select>
         <button type="button" class="tm-btn" data-act="level" data-id="${esc(m.id)}" data-name="${esc(m.email)}">Save</button>
-        <button type="button" class="tm-btn danger" data-act="remove" data-id="${esc(m.id)}" data-name="${esc(m.email)}">Remove</button>
+        <button type="button" class="tm-btn danger" data-act="remove" data-id="${esc(m.id)}" data-name="${esc(m.email)}">Remove</button>${detailsBtn}
         <span class="tm-msg" data-msg="${esc(m.id)}"></span>
       </div>`;
     }
@@ -90,6 +104,18 @@ document.getElementById('tm-members').addEventListener('click', async (e) => {
   const name = btn.dataset.name;
   const msg = document.querySelector(`[data-msg="${CSS.escape(id)}"]`);
   try {
+    if (btn.dataset.act === 'details') {
+      const details = await askDetails({
+        title: `Staff details: ${name}`,
+        legalName: btn.dataset.legal, phone: btn.dataset.phone,
+        submit: (d) => authFetch(`${API}/admin/team/${encodeURIComponent(id)}/profile`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d),
+        }),
+      });
+      if (!details) return;
+      await Promise.all([loadMembers(), loadActivity()]);
+      return;
+    }
     if (btn.dataset.act === 'level') {
       const level = document.querySelector(`.tm-level-select[data-id="${CSS.escape(id)}"]`)?.value;
       if (!await window.showConfirm(`Change ${esc(name)} to <strong>${esc(LABELS[level])}</strong>?`)) return;
@@ -151,9 +177,22 @@ document.getElementById('tm-results').addEventListener('click', async (e) => {
   if (!await window.showConfirm(`Add ${esc(btn.dataset.name)} to the team as <strong>${esc(LABELS[level])}</strong>? They get admin access the next time they load an admin page.`)) return;
   btn.disabled = true;
   try {
-    await jsonOrError(await authFetch(`${API}/admin/team`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: id, level }),
-    }));
+    const post = (d, confirmMatch) => authFetch(`${API}/admin/team`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: id, level, ...d, ...(confirmMatch && { confirmMatch: true }) }),
+    });
+    const added = await askDetails({
+      title: `Add ${btn.dataset.name}`,
+      submit: async (d, state) => {
+        const res = await post(d, state.confirmed);
+        if (res.status !== 409) return res;
+        const body = await res.clone().json().catch(() => ({}));
+        if (body.code !== 'IDENTITY_MATCH') return res;
+        state.confirmed = true;
+        return { needsConfirm: true, message: body.error, confirmLabel: 'Add anyway' };
+      },
+    });
+    if (!added) { btn.disabled = false; return; }
     await Promise.all([loadMembers(), loadActivity()]);
     runSearch();
   } catch (err) {
@@ -254,7 +293,135 @@ async function loadActivity() {
 }
 
 /* ======================================================
+   STAFF DETAILS DIALOG
+   askDetails({ title, legalName, phone, submit(details) → Response })
+   resolves to the saved details, or null if cancelled.
+====================================================== */
+function askDetails({ title, legalName = '', phone = '', submit }) {
+  const dlg = document.getElementById('tm-details-dlg');
+  const form = document.getElementById('tm-details-form');
+  const err = document.getElementById('tm-d-err');
+  const save = document.getElementById('tm-d-save');
+  const f = { name: document.getElementById('tm-d-name'), dob: document.getElementById('tm-d-dob'), phone: document.getElementById('tm-d-phone') };
+  document.getElementById('tm-details-title').textContent = title;
+  f.name.value = legalName; f.dob.value = ''; f.phone.value = phone; err.textContent = '';
+  f.dob.max = new Date().toISOString().slice(0, 10);
+  save.disabled = false;
+  save.textContent = 'Save';
+  const state = { confirmed: false };
+  // Changing a field after a warning needs a fresh check.
+  Object.values(f).forEach((el) => { el.oninput = () => { if (state.confirmed) { state.confirmed = false; save.textContent = 'Save'; err.textContent = ''; } }; });
+  return new Promise((resolve) => {
+    const done = (v) => { form.onsubmit = null; document.getElementById('tm-d-cancel').onclick = null; dlg.onclose = null; if (dlg.open) dlg.close(); resolve(v); };
+    document.getElementById('tm-d-cancel').onclick = () => done(null);
+    dlg.onclose = () => done(null);
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const d = { legalName: f.name.value.trim(), dateOfBirth: f.dob.value, phone: f.phone.value.trim() };
+      if (!d.legalName || !d.dateOfBirth || !d.phone) { err.textContent = 'Fill in all three fields.'; return; }
+      save.disabled = true; err.textContent = '';
+      try {
+        const res = await submit(d, state);
+        if (res && res.needsConfirm) { err.textContent = res.message; save.textContent = res.confirmLabel || 'Save anyway'; save.disabled = false; return; }
+        await jsonOrError(res);
+        done(d);
+      } catch (ex) {
+        err.textContent = ex.message;
+        save.disabled = false;
+      }
+    };
+    dlg.showModal();
+    f.name.focus();
+  });
+}
+
+/* ======================================================
+   INVITATIONS
+====================================================== */
+function fillInviteLevels() {
+  const sel = document.getElementById('tm-inv-level');
+  if (!sel) return;
+  const cur = sel.value || 'support';
+  sel.innerHTML = grantable().map((l) => `<option value="${l}" ${l === cur ? 'selected' : ''}>${LABELS[l]}</option>`).join('');
+}
+
+async function loadInvites() {
+  const wrap = document.getElementById('tm-invites');
+  const body = document.getElementById('tm-invites-body');
+  try {
+    const data = await jsonOrError(await authFetch(`${API}/admin/team/invites`));
+    const list = data.invites || [];
+    wrap.hidden = !list.length;
+    body.innerHTML = list.map((i) => {
+      const mayManage = i.level !== 'full' || me.isOwner;
+      const link = i.expired
+        ? '<span style="color:#b91c1c;font-weight:600">Expired</span>'
+        : `Waiting · expires ${fmtWhen(i.expiresAt)}`;
+      return `<tr>
+        <td><strong>${esc(i.email)}</strong><br><small>sent ${fmtWhen(i.lastSentAt)}${i.sentCount > 1 ? ` (${i.sentCount} times)` : ''}</small></td>
+        <td>${pill(i.level)}</td>
+        <td><small>${esc(i.invitedBy || '—')}</small></td>
+        <td><small>${link}</small></td>
+        <td>${mayManage ? `<div class="tm-actions">
+          <button type="button" class="tm-btn" data-inv="resend" data-id="${esc(i.id)}" data-email="${esc(i.email)}">Resend</button>
+          <button type="button" class="tm-btn danger" data-inv="cancel" data-id="${esc(i.id)}" data-email="${esc(i.email)}">Cancel</button>
+          <span class="tm-msg" data-invmsg="${esc(i.id)}"></span></div>` : '<span class="tm-muted">Only the owner</span>'}</td>
+      </tr>`;
+    }).join('');
+  } catch (err) {
+    wrap.hidden = false;
+    body.innerHTML = `<tr><td colspan="5" class="tm-muted">${esc(err.message)}</td></tr>`;
+  }
+}
+
+document.getElementById('tm-inv-send').addEventListener('click', async () => {
+  const btn = document.getElementById('tm-inv-send');
+  const msg = document.getElementById('tm-inv-msg');
+  const email = document.getElementById('tm-inv-email').value.trim();
+  const level = document.getElementById('tm-inv-level').value;
+  msg.textContent = ''; msg.style.color = '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Enter a valid email address'; msg.style.color = '#b91c1c'; return; }
+  if (!await window.showConfirm(`Invite <strong>${esc(email)}</strong> to the team as <strong>${esc(LABELS[level])}</strong>? They'll get an email with a link that works once and expires in 48 hours.`)) return;
+  btn.disabled = true;
+  try {
+    const data = await jsonOrError(await authFetch(`${API}/admin/team/invites`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, level }),
+    }));
+    document.getElementById('tm-inv-email').value = '';
+    msg.textContent = data.emailSent ? `Invitation sent to ${email}` : 'Invitation created, but the email could not be sent. Try Resend.';
+    msg.style.color = data.emailSent ? '#166534' : '#b45309';
+    await Promise.all([loadInvites(), loadActivity()]);
+  } catch (err) {
+    msg.textContent = err.message; msg.style.color = '#b91c1c';
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('tm-invites-body').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-inv]');
+  if (!btn) return;
+  const { id, email } = btn.dataset;
+  const msg = document.querySelector(`[data-invmsg="${CSS.escape(id)}"]`);
+  const resend = btn.dataset.inv === 'resend';
+  const q = resend
+    ? `Send a new invitation link to <strong>${esc(email)}</strong>? The old link stops working and the new one expires in 48 hours.`
+    : `Cancel the invitation to <strong>${esc(email)}</strong>? The link stops working straight away.`;
+  if (!await window.showConfirm(q)) return;
+  btn.disabled = true;
+  try {
+    const data = await jsonOrError(await authFetch(`${API}/admin/team/invites/${encodeURIComponent(id)}${resend ? '/resend' : ''}`, { method: resend ? 'POST' : 'DELETE' }));
+    if (resend && data.emailSent === false) window.showAlert('The new link was created, but the email could not be sent.');
+    await Promise.all([loadInvites(), loadActivity()]);
+  } catch (err) {
+    if (msg) { msg.textContent = err.message; msg.style.color = '#b91c1c'; }
+    btn.disabled = false;
+  }
+});
+
+/* ======================================================
    INIT
 ====================================================== */
 loadMembers();
 loadActivity();
+loadInvites();
