@@ -89,7 +89,7 @@ function renderVendorsTable(vendors) {
         ${escHtml(v.storeName || 'No Name')}
         <strong style="font-family:monospace;font-size:0.72rem;color:#6b7280;margin-left:4px">${shortVId}</strong>
       </td>
-      <td>${escHtml(v.userId?.email || 'No email')}${v.userId?.role === 'admin' ? ' <span title="This account is on the admin team. Staff can&#39;t be sellers: remove them from the team or close this store." style="display:inline-block;padding:1px 7px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:11px;font-weight:700;white-space:nowrap">staff account</span>' : ''}</td>
+      <td>${escHtml(v.userId?.email || 'No email')}${v.userId?.role === 'admin' ? ' <span title="This account is on the admin team. Staff can&#39;t be sellers: remove them from the team or close this store." style="display:inline-block;padding:1px 7px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:11px;font-weight:700;white-space:nowrap">staff account</span>' : ''}${(v.staffMatches || []).length ? ` <span title="${escHtml(v.staffMatches.map((m) => `${m.staffEmail}: ${m.reasons.join(', ')}`).join(' | '))}. Staff can&#39;t be sellers: check with them." style="display:inline-block;padding:1px 7px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;white-space:nowrap;cursor:help">possible staff match</span>` : ''}</td>
       <td><span class="status status-${v.status}">${v.status}</span></td>
       <td>${v.orders || 0}</td>
       <td>£${(v.grossRevenue || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>

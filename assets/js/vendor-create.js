@@ -2,6 +2,8 @@ const form = document.getElementById('vendorForm');
 const msg = document.getElementById('msg');
 const slugPreview = document.getElementById('slug-preview');
 const countrySel = document.getElementById('vendorCountry');
+const dobInput = document.getElementById('dateOfBirth');
+if (dobInput) dobInput.max = new Date().toISOString().slice(0, 10);
 
 // Populate from the same allowlist the backend validates against — adding
 // a country there is enough to make it show up here too.
@@ -62,9 +64,27 @@ form.addEventListener('submit', async (e) => {
   const storeDescription = (document.getElementById('storeDescription')?.value || '').trim();
   const storeType = document.getElementById('storeType')?.value || 'casual';
   const country = countrySel?.value || '';
+  const legalName = (document.getElementById('legalName')?.value || '').trim().replace(/\s+/g, ' ');
+  const dateOfBirth = dobInput?.value || '';
 
   if (!country) {
     msg.textContent = 'Please select your business country.';
+    msg.style.color = '#dc2626';
+    button.disabled = false;
+    button.textContent = 'Apply to Sell';
+    return;
+  }
+
+  if (legalName.split(' ').length < 2) {
+    msg.textContent = 'Please enter your full legal name (first and last name).';
+    msg.style.color = '#dc2626';
+    button.disabled = false;
+    button.textContent = 'Apply to Sell';
+    return;
+  }
+
+  if (!dateOfBirth) {
+    msg.textContent = 'Please enter your date of birth.';
     msg.style.color = '#dc2626';
     button.disabled = false;
     button.textContent = 'Apply to Sell';
@@ -104,7 +124,7 @@ form.addEventListener('submit', async (e) => {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ storeName, storeSlug, storeDescription, type: storeType, country, utm, referrer }),
+      body: JSON.stringify({ storeName, storeSlug, storeDescription, type: storeType, country, legalName, dateOfBirth, utm, referrer }),
     });
 
     const data = await res.json();

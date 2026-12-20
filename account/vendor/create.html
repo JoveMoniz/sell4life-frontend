@@ -151,6 +151,17 @@
           <span class="hint">Where you're based — used to set up your bank payout account correctly. We don't yet support every country; contact us if yours isn't listed.</span>
         </div>
 
+        <div class="form-field">
+          <label for="legalName">Your legal name</label>
+          <input type="text" id="legalName" placeholder="First and last name, as on your ID" maxlength="120" autocomplete="name" required />
+        </div>
+
+        <div class="form-field">
+          <label for="dateOfBirth">Date of birth</label>
+          <input type="date" id="dateOfBirth" required />
+          <span class="hint">You must be 18 or over to sell. We ask for your legal name and date of birth now because payouts and tax reporting need them; they're stored encrypted and never shown on your store.</span>
+        </div>
+
         <span id="founding-seller-badge" class="founding-seller-badge" hidden></span>
 
         <div class="form-field">
@@ -217,6 +228,6 @@
     </script>
     <script src="/assets/js/layout.js?v=20261210c"></script>
     <script src="/assets/js/founding-seller-badge.js?v=20261208b"></script>
-    <script src="/assets/js/vendor-create.js"></script>
+    <script src="/assets/js/vendor-create.js?v=20261220a"></script>
   </body>
 </html>

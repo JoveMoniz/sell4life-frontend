@@ -569,7 +569,7 @@ function furthestStage(events) {
 // labelled — it isn't one, they just requested the URL.
 const PUBLIC_ACCOUNT_PAGES = new Set([
   '/account/signin.html', '/account/register.html', '/account/forgot-password.html',
-  '/account/reset-password.html', '/account/verify-email.html',
+  '/account/reset-password.html', '/account/verify-email.html', '/account/staff-invite.html',
 ]);
 function isGatedAccountPath(path) {
   return !!path && path.startsWith('/account/') && !PUBLIC_ACCOUNT_PAGES.has(path);
