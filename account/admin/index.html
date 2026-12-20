@@ -29,10 +29,10 @@
       <h1>Admin Dashboard</h1>
 
       <ul class="dashboard-nav">
-        <li><a href="/account/admin/orders.html">Orders</a></li>
-        <li><a href="/account/admin/analytics.html">Traffic &amp; Analytics</a></li>
-        <li><a href="/account/admin/users.html">Users</a></li>
-        <li>
+        <li data-min-level="support"><a href="/account/admin/orders.html">Orders</a></li>
+        <li data-min-level="operations"><a href="/account/admin/analytics.html">Traffic &amp; Analytics</a></li>
+        <li data-min-level="support"><a href="/account/admin/users.html">Users</a></li>
+        <li data-min-level="support">
           <a href="/account/admin/vendors.html">
             Vendors
             <span id="badge-vendors" class="dash-badge dash-badge--hidden"></span>
@@ -41,15 +41,16 @@
             &nbsp;·&nbsp;<span id="badge-payouts" class="dash-badge-secondary"></span> payout request<span id="badge-payouts-plural">s</span> pending
           </span>
         </li>
-        <li><a href="/account/admin/financials.html">Platform Financials</a></li>
-        <li><a href="/account/admin/expenses.html">Platform Expenses</a></li>
-        <li><a href="/account/admin/payouts.html">Payouts</a></li>
-        <li><a href="/account/admin/fees.html">Fee Management</a></li>
-        <li><a href="/account/admin/emails.html">Marketing Emails</a></li>
-        <li><a href="/account/admin/reviews.html">Reviews &amp; Ratings</a></li>
-        <li><a href="/account/admin/disputes.html">Chargebacks</a></li>
-        <li><a href="/account/admin/messages.html">Messages</a></li>
-        <li><a href="/account/admin/hmrc-reports.html">HMRC Reports</a></li>
+        <li data-min-level="finance"><a href="/account/admin/financials.html">Platform Financials</a></li>
+        <li data-min-level="finance"><a href="/account/admin/expenses.html">Platform Expenses</a></li>
+        <li data-min-level="finance"><a href="/account/admin/payouts.html">Payouts</a></li>
+        <li data-min-level="full"><a href="/account/admin/fees.html">Fee Management</a></li>
+        <li data-min-level="full"><a href="/account/admin/emails.html">Marketing Emails</a></li>
+        <li data-min-level="operations"><a href="/account/admin/reviews.html">Reviews &amp; Ratings</a></li>
+        <li data-min-level="finance"><a href="/account/admin/disputes.html">Chargebacks</a></li>
+        <li data-min-level="support"><a href="/account/admin/messages.html">Messages</a></li>
+        <li data-min-level="finance"><a href="/account/admin/hmrc-reports.html">HMRC Reports</a></li>
+        <li data-min-level="full"><a href="/account/admin/team.html">Team &amp; Access</a></li>
       </ul>
 
       <button id="logoutBtn">Log out</button>

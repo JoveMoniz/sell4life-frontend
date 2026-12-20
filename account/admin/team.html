@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+
+    <title>Admin – Team</title>
+
+    <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
+    <link rel="stylesheet" href="/assets/css/admin.css?v=20261210b" />
+    <style>
+      #logoutBtn { padding: 5px 10px; font-size: 12px; font-weight: 500; }
+      .tm-body { max-width: 1100px; margin: 0 auto; padding: 16px; }
+      .tm-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+      .tm-card h2 { font-size: 15px; margin: 0 0 10px; color: #111827; }
+      .tm-note { font-size: 12px; color: #6b7280; margin: 0 0 10px; line-height: 1.45; }
+      .tm-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+      .tm-level { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #374151; line-height: 1.4; }
+      .tm-level strong { display: block; font-size: 13px; margin-bottom: 2px; }
+      .tm-pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+      .tm-pill.support { background: #e0f2fe; color: #075985; }
+      .tm-pill.operations { background: #fef3c7; color: #92400e; }
+      .tm-pill.finance { background: #dcfce7; color: #166534; }
+      .tm-pill.full { background: #ede9fe; color: #5b21b6; }
+      .tm-pill.owner { background: #111827; color: #fff; margin-left: 4px; }
+      .tm-search-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      .tm-input { padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
+      #tm-search { flex: 1 1 260px; }
+      .tm-results { margin-top: 8px; }
+      .tm-result { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #f3f4f6; font-size: 13px; }
+      .tm-result .who { flex: 1 1 240px; }
+      .tm-result small, .tm-table small { color: #6b7280; }
+      .tm-why { font-size: 12px; color: #9ca3af; }
+      .tm-btn { padding: 5px 12px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+      .tm-btn.primary { background: #0b6b6a; border-color: #0b6b6a; color: #fff; }
+      .tm-btn.danger { color: #b91c1c; border-color: #fca5a5; }
+      .tm-btn:disabled { opacity: .5; cursor: default; }
+      .tm-table-wrap { overflow-x: auto; }
+      .tm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .tm-table th, .tm-table td { padding: 8px; border-bottom: 1px solid #f3f4f6; text-align: left; vertical-align: middle; }
+      .tm-table th { font-size: 11px; text-transform: uppercase; color: #6b7280; font-weight: 600; }
+      .tm-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .tm-muted { color: #9ca3af; font-size: 12px; }
+      .tm-msg { font-size: 12px; margin-left: 6px; }
+      .tm-log td { font-size: 12px; }
+      .tm-log code { font-size: 11px; color: #374151; }
+      @media (max-width: 760px) { .tm-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    </style>
+  </head>
+
+  <body class="admin admin-team">
+    <div class="admin-sticky">
+      <div class="admin-top">
+        <header class="admin-header">
+          <a href="/index.html" class="admin-logo">
+            <span class="logo-dollar">$</span>
+            <span class="logo-text">ell</span>
+            <span class="logo-four">4</span>
+            <span class="logo-text">Life</span>
+          </a>
+        </header>
+        <div class="admin-title">
+          <a href="/account/admin/index.html" class="admin-back">← dashboard</a>
+          <h1>Team</h1>
+        </div>
+        <button id="logoutBtn">Log out</button>
+      </div>
+    </div>
+
+    <div class="tm-body">
+      <section class="tm-card">
+        <h2>Access levels</h2>
+        <p class="tm-note">Each level includes everything in the levels before it. The server checks the level on every action, so a button someone isn't allowed to use is refused even if they find it.</p>
+        <div class="tm-levels">
+          <div class="tm-level"><strong><span class="tm-pill support">Support</span></strong>See orders, users, sellers and messages. Resend order emails. No money actions.</div>
+          <div class="tm-level"><strong><span class="tm-pill operations">Operations</span></strong>Cancel items, handle returns, stop scheduled refunds, approve / reject / suspend sellers, manage listings, ban users, analytics.</div>
+          <div class="tm-level"><strong><span class="tm-pill finance">Finance</span></strong>Refunds and goodwill refunds, payouts, financials, expenses, chargebacks, HMRC.</div>
+          <div class="tm-level"><strong><span class="tm-pill full">Full admin</span></strong>Everything, including fees, settings, data fixes and this Team page. Only the owner can add or change a Full admin.</div>
+        </div>
+      </section>
+
+      <section class="tm-card">
+        <h2>Add someone to the team</h2>
+        <p class="tm-note">Search by email, username or name. Seller accounts can't be staff, so they need a separate account. The person must have verified their email.</p>
+        <div class="tm-search-row">
+          <input type="text" id="tm-search" class="tm-input" placeholder="Search users…" autocomplete="off" />
+        </div>
+        <div class="tm-results" id="tm-results"></div>
+      </section>
+
+      <section class="tm-card">
+        <h2>Team members <span class="tm-muted" id="tm-count"></span></h2>
+        <div class="tm-table-wrap">
+          <table class="tm-table">
+            <thead><tr><th>Person</th><th>Level</th><th>Added</th><th>Last action</th><th>Change</th></tr></thead>
+            <tbody id="tm-members"><tr><td colspan="5" class="tm-muted">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tm-card">
+        <h2>Recent admin activity</h2>
+        <p class="tm-note">Every change made in the admin area (not page views), newest first. Kept for 2 years.</p>
+        <div class="tm-table-wrap">
+          <table class="tm-table tm-log">
+            <thead><tr><th>When</th><th>Who</th><th>Level</th><th>Action</th></tr></thead>
+            <tbody id="tm-activity"><tr><td colspan="4" class="tm-muted">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <script src="/assets/js/config-global.js"></script>
+    <script src="/assets/js/icons.js"></script>
+    <script src="/assets/js/client-info.js"></script>
+    <script src="/assets/js/require-admin.js"></script>
+    <script type="module" src="/assets/js/admin-team.js?v=20261220a"></script>
+    <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
+  </body>
+</html>
