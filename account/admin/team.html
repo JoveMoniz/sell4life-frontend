@@ -52,7 +52,9 @@
       .tm-warn { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; line-height: 1.4; }
       .tm-missing { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 10px; background: #f3f4f6; color: #6b7280; font-size: 11px; font-weight: 600; }
       .tm-profile { display: block; margin-top: 3px; color: #6b7280; font-size: 12px; }
-      #tm-inv-email { flex: 1 1 240px; }
+      .tm-add-msg { display: block; margin: 6px 0 0; }
+      .tm-add-msg:empty { display: none; }
+      .tm-invite-row { background: #f0fdfa; border-radius: 8px; padding: 8px 10px; border-bottom: none; margin-bottom: 4px; }
       .tm-invites { margin-top: 12px; }
       .tm-invites[hidden] { display: none; }
       .tm-dlg { border: none; border-radius: 12px; padding: 0; width: min(440px, calc(100vw - 24px)); box-shadow: 0 20px 50px rgba(0,0,0,.25); }
@@ -99,29 +101,25 @@
       </section>
 
       <section class="tm-card">
-        <h2>Invite someone to the team</h2>
-        <p class="tm-note">The recommended way. We email them a link that works once and expires in 48 hours. They create a new staff account and enter their own legal name, date of birth and phone. Use an email that doesn't already have a Sell4Life account (e.g. a work address). Staff accounts can never open a store.</p>
+        <h2>Add someone to the team</h2>
+        <p class="tm-note">Type an email, name or username, and choose a level.<br>
+          • <strong>Already has an account?</strong> It shows below. Click <em>Add to team</em> and enter their legal name, date of birth and phone.<br>
+          • <strong>New email?</strong> Click <em>Send invitation</em>. They get a link that works once and expires in 48 hours, create a new staff account and enter their own details.<br>
+          Seller accounts can't be staff, and staff can never open a store.</p>
         <div class="tm-search-row">
-          <input type="email" id="tm-inv-email" class="tm-input" placeholder="name@example.com" autocomplete="off" />
+          <input type="text" id="tm-search" class="tm-input" placeholder="Email, name or username" autocomplete="off" />
+          <label class="tm-muted" for="tm-inv-level">Level</label>
           <select id="tm-inv-level" class="tm-input"></select>
-          <button type="button" class="tm-btn primary" id="tm-inv-send">Send invitation</button>
-          <span class="tm-msg" id="tm-inv-msg"></span>
         </div>
+        <div class="tm-msg tm-add-msg" id="tm-inv-msg"></div>
+        <div class="tm-results" id="tm-results"></div>
         <div class="tm-invites tm-table-wrap" id="tm-invites" hidden>
+          <p class="tm-note" style="margin:6px 0 4px"><strong>Invitations waiting</strong></p>
           <table class="tm-table">
             <thead><tr><th>Invited</th><th>Level</th><th>By</th><th>Link</th><th></th></tr></thead>
             <tbody id="tm-invites-body"></tbody>
           </table>
         </div>
-      </section>
-
-      <section class="tm-card">
-        <h2>Add an existing account</h2>
-        <p class="tm-note">For someone who already has a Sell4Life account. Search by email, username or name. You'll enter their legal name, date of birth and phone. Seller accounts can't be staff, and the person must have verified their email.</p>
-        <div class="tm-search-row">
-          <input type="text" id="tm-search" class="tm-input" placeholder="Search users…" autocomplete="off" />
-        </div>
-        <div class="tm-results" id="tm-results"></div>
       </section>
 
       <section class="tm-card">
@@ -169,7 +167,7 @@
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-team.js?v=20261220e"></script>
+    <script type="module" src="/assets/js/admin-team.js?v=20261220f"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
   </body>
 </html>

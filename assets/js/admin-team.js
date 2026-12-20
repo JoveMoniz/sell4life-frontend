@@ -142,7 +142,8 @@ document.getElementById('tm-members').addEventListener('click', async (e) => {
 let searchTimer = null;
 let searchSeq = 0;
 const searchInput = document.getElementById('tm-search');
-searchInput.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 300); });
+const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+searchInput.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 300); document.getElementById('tm-inv-msg').textContent = ''; });
 
 async function runSearch() {
   const out = document.getElementById('tm-results');
@@ -153,26 +154,35 @@ async function runSearch() {
     const data = await jsonOrError(await authFetch(`${API}/admin/team/search?q=${encodeURIComponent(q)}`));
     if (seq !== searchSeq) return;
     const users = data.users || [];
-    if (!users.length) { out.innerHTML = '<p class="tm-muted">No users found</p>'; return; }
-    const opts = grantable().map((l) => `<option value="${l}">${LABELS[l]}</option>`).join('');
-    out.innerHTML = users.map((u) => `<div class="tm-result">
+    const isEmail = EMAIL_RX.test(q);
+    const exact = users.some((u) => (u.email || '').toLowerCase() === q.toLowerCase());
+    // A full email with no account yet: offer an invitation.
+    const inviteRow = isEmail && !exact
+      ? `<div class="tm-result tm-invite-row">
+          <div class="who"><strong>${esc(q)}</strong><br><small>No Sell4Life account with this email yet</small></div>
+          <button type="button" class="tm-btn primary" data-invite="${esc(q)}">Send invitation</button>
+        </div>`
+      : '';
+    const rows = users.map((u) => `<div class="tm-result">
       <div class="who"><strong>${esc(u.name || u.username || u.email)}</strong><br><small>${esc(u.email)}${u.username ? ' · @' + esc(u.username) : ''}</small></div>
       ${u.canAdd
-        ? `<select class="tm-input tm-add-level" data-id="${esc(u.id)}">${opts}</select>
-           <button type="button" class="tm-btn primary" data-add="${esc(u.id)}" data-name="${esc(u.email)}">Add to team</button>
+        ? `<button type="button" class="tm-btn primary" data-add="${esc(u.id)}" data-name="${esc(u.email)}">Add to team</button>
            <span class="tm-msg" data-addmsg="${esc(u.id)}"></span>`
-        : `<span class="tm-why">${esc(u.reason)}</span>`}
+        : `<span class="tm-why">Can't add: ${esc(u.reason)}</span>`}
     </div>`).join('');
+    out.innerHTML = inviteRow + rows || (isEmail ? '' : '<p class="tm-muted">No accounts found. To invite someone new, type their full email address.</p>');
   } catch (err) {
     out.innerHTML = `<p class="tm-muted">${esc(err.message)}</p>`;
   }
 }
 
 document.getElementById('tm-results').addEventListener('click', async (e) => {
+  const inv = e.target.closest('[data-invite]');
+  if (inv) { sendInvitation(inv.dataset.invite, inv); return; }
   const btn = e.target.closest('[data-add]');
   if (!btn) return;
   const id = btn.dataset.add;
-  const level = document.querySelector(`.tm-add-level[data-id="${CSS.escape(id)}"]`)?.value;
+  const level = document.getElementById('tm-inv-level').value;
   const msg = document.querySelector(`[data-addmsg="${CSS.escape(id)}"]`);
   if (!await window.showConfirm(`Add ${esc(btn.dataset.name)} to the team as <strong>${esc(LABELS[level])}</strong>? They get admin access the next time they load an admin page.`)) return;
   btn.disabled = true;
@@ -374,21 +384,20 @@ async function loadInvites() {
   }
 }
 
-document.getElementById('tm-inv-send').addEventListener('click', async () => {
-  const btn = document.getElementById('tm-inv-send');
+async function sendInvitation(email, btn) {
   const msg = document.getElementById('tm-inv-msg');
-  const email = document.getElementById('tm-inv-email').value.trim();
   const level = document.getElementById('tm-inv-level').value;
   msg.textContent = ''; msg.style.color = '';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Enter a valid email address'; msg.style.color = '#b91c1c'; return; }
+  if (!EMAIL_RX.test(email)) { msg.textContent = 'Enter a valid email address'; msg.style.color = '#b91c1c'; return; }
   if (!await window.showConfirm(`Invite <strong>${esc(email)}</strong> to the team as <strong>${esc(LABELS[level])}</strong>? They'll get an email with a link that works once and expires in 48 hours.`)) return;
   btn.disabled = true;
   try {
     const data = await jsonOrError(await authFetch(`${API}/admin/team/invites`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, level }),
     }));
-    document.getElementById('tm-inv-email').value = '';
-    msg.textContent = data.emailSent ? `Invitation sent to ${email}` : 'Invitation created, but the email could not be sent. Try Resend.';
+    searchInput.value = '';
+    document.getElementById('tm-results').innerHTML = '';
+    msg.textContent = data.emailSent ? `Invitation sent to ${email} as ${LABELS[level]}.` : 'Invitation created, but the email could not be sent. Try Resend below.';
     msg.style.color = data.emailSent ? '#166534' : '#b45309';
     await Promise.all([loadInvites(), loadActivity()]);
   } catch (err) {
@@ -396,7 +405,7 @@ document.getElementById('tm-inv-send').addEventListener('click', async () => {
   } finally {
     btn.disabled = false;
   }
-});
+}
 
 document.getElementById('tm-invites-body').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-inv]');
