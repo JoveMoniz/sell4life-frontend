@@ -78,14 +78,18 @@ const S4L_LEVELS = ['support', 'operations', 'finance', 'full'];
 
         const top = document.querySelector('.admin-top');
         const logout = document.getElementById('logoutBtn');
-        if (top && logout && logout.parentElement === top) {
+        // Log out may sit inside a group of header buttons (Analytics page):
+        // then the label goes above that whole group.
+        let anchor = logout;
+        while (top && anchor && anchor.parentElement && anchor.parentElement !== top) anchor = anchor.parentElement;
+        if (top && anchor && anchor.parentElement === top) {
           // Keep the top bar's 3 columns: label + Log out share the last one.
           const wrap = document.createElement('div');
           wrap.className = 's4l-admin-topright';
           // order:3 keeps it last in the phone layout (admin.css orders #logoutBtn 3 there)
           wrap.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;max-width:60vw;order:3';
-          top.insertBefore(wrap, logout);
-          wrap.append(chip, logout);
+          top.insertBefore(wrap, anchor);
+          wrap.append(chip, anchor);
         } else {
           chip.style.cssText += ';position:fixed;top:8px;right:12px;z-index:50;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:3px 8px;box-shadow:0 1px 3px rgba(0,0,0,.08)';
           document.body.appendChild(chip);
