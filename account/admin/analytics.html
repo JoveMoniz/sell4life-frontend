@@ -263,8 +263,12 @@
         display: flex;
         align-items: center;
         gap: 14px;
-        padding: 10px 0;
+        padding: 10px 8px;
+        margin: 0 -8px;
+        border-radius: 8px;
+        cursor: pointer;
       }
+      .an-funnel-stage:hover, .an-funnel-stage:focus-visible { background: #f0fdfa; outline: none; }
       .an-funnel-label {
         width: 140px;
         flex-shrink: 0;
@@ -542,13 +546,13 @@
 
       <!-- CONVERSION FUNNEL -->
       <div class="an-section-title">Conversion Funnel</div>
-      <p class="an-card-sub" style="margin:-4px 0 10px">Product Views, Add to Cart and Checkout Started tracking began Aug 24, 2026 — periods before that will show fewer than actually happened. Purchases (from real orders) is accurate for any period.</p>
+      <p class="an-card-sub" style="margin:-4px 0 10px">Product Views, Add to Cart and Checkout Started tracking began Aug 24, 2026 — periods before that will show fewer than actually happened. Purchases (from real orders) is accurate for any period. Click a row to see those visits in Recent Sessions below.</p>
       <div class="an-chart-wrap">
         <div id="an-funnel"><div class="an-loading">Loading…</div></div>
       </div>
 
       <!-- SESSION DRILL-DOWN -->
-      <div class="an-section-title" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div class="an-section-title" id="an-sessions-title" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;scroll-margin-top:90px">
         <span>Recent Sessions</span>
         <select id="an-sessions-stage" style="padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;background:#fff">
           <option value="add_to_cart">Reached: Add to Cart</option>
@@ -572,7 +576,7 @@
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js?v=20261210c"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-analytics.js?v=20261221a"></script>
+    <script type="module" src="/assets/js/admin-analytics.js?v=20261226a"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
     <script src="/assets/js/filter-reset.js?v=20261221a" defer></script>
   </body>

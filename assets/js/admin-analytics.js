@@ -522,6 +522,26 @@ function renderRegistrations(data) {
 /* ======================================================
    CONVERSION FUNNEL
 ====================================================== */
+// Funnel row → the matching "Reached:" choice in Recent Sessions.
+const FUNNEL_TO_STAGE = { visitors: 'pageview', productViews: 'product_view', addToCart: 'add_to_cart', checkoutStart: 'checkout_start', purchases: 'purchase' };
+function openFunnelStage(row) {
+  const sel = document.getElementById('an-sessions-stage');
+  if (!sel || !row?.dataset.stage) return;
+  sel.value = row.dataset.stage;
+  currentSessionsStage = row.dataset.stage;
+  loadSessions(currentPeriod);
+  document.getElementById('an-sessions-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.addEventListener('click', (e) => {
+  const row = e.target.closest('.an-funnel-stage[data-stage]');
+  if (row) openFunnelStage(row);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const row = e.target.closest?.('.an-funnel-stage[data-stage]');
+  if (row) { e.preventDefault(); openFunnelStage(row); }
+});
+
 function renderFunnel(data) {
   const el = document.getElementById('an-funnel');
   if (!el) return;
@@ -532,7 +552,7 @@ function renderFunnel(data) {
   }
   const max = stages[0].count;
   el.innerHTML = stages.map((s) => `
-    <div class="an-funnel-stage">
+    <div class="an-funnel-stage" role="button" tabindex="0" data-stage="${FUNNEL_TO_STAGE[s.key] || 'pageview'}" title="Show these visits in Recent Sessions below">
       <div class="an-funnel-label">${esc(s.label)}</div>
       <div class="an-funnel-track">
         <div class="an-funnel-fill" style="width:${max ? Math.round((s.count / max) * 100) : 0}%"></div>
