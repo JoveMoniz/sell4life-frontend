@@ -26,6 +26,32 @@
     'pk_live_51T5d4uPSg7d2gQiCtuvr2HioMqXscCfkD5Yr38rKahOrgnUyowqAJm2qNXkPcRZ5JUCJkDldpfdMxgRcZDeCIBmd005NXY0Nyv';
 
   // --------------------------------------------------
+  // Business details + social links — single source of truth so the
+  // footer and the Contact page render the same values instead of being
+  // hand-kept in sync in two separate HTML files. Empty string means
+  // "not supplied yet" — layout.js's renderBusinessInfo() skips any field
+  // left empty rather than rendering a blank line.
+  // --------------------------------------------------
+  window.BUSINESS_INFO = {
+    name: 'Sell4Life',
+    email: 'support@sell4life.com',
+    address: '',
+    companyNumber: '',
+    vat: '',
+    icoRegistration: 'ZC318523',
+  };
+
+  window.SOCIAL_LINKS = {
+    facebook: 'https://www.facebook.com/Sell4LifeUK',
+    instagram: 'https://www.instagram.com/sell4lifemarketplace/',
+    tiktok: 'https://www.tiktok.com/@sell4lifemarketplace',
+    // The founder's personal profile, not a separate Sell4Life Company
+    // Page — that's what actually exists right now. Swap this for a real
+    // company page URL later if one gets created.
+    linkedin: 'https://www.linkedin.com/in/jovelino-moniz-89bb1695/',
+  };
+
+  // --------------------------------------------------
   // HTML-escaping helper — defined here (not a separately loaded file)
   // so it's guaranteed available, with no load-order risk, to every
   // other script on every page before interpolating vendor/buyer-typed
