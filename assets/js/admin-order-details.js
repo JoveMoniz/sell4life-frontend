@@ -913,8 +913,17 @@ document.addEventListener('click', async (e) => {
      CSS-animated; toggled the same way as the actions menu now. --- */
   const collapseToggle = e.target.closest('.s4l-collapse-toggle');
   if (collapseToggle) {
-    collapseToggle.classList.toggle('open');
-    collapseToggle.nextElementSibling?.classList.toggle('open');
+  // Only one open at a time: opening this one softly closes the others
+  // (same as the admin Orders/Users/Vendors rows).
+    const opening = !collapseToggle.classList.contains('open');
+    if (opening && !collapseToggle.classList.contains('od-tools-toggle')) {
+      document.querySelectorAll('.s4l-collapse-toggle.open:not(.od-tools-toggle)').forEach(t => {
+        t.classList.remove('open');
+        t.nextElementSibling?.classList.remove('open');
+      });
+    }
+    collapseToggle.classList.toggle('open', opening);
+    collapseToggle.nextElementSibling?.classList.toggle('open', opening);
     return;
   }
 

@@ -354,11 +354,11 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
         <button type="button" class="s4l-collapse-toggle" style="font-size:0.75rem;color:#6b7280">
           History (${item.returnHistory.length}) <span class="s4l-collapse-caret">▾</span>
         </button>
-        <ul class="s4l-collapse-body" style="padding-left:16px;font-size:0.75rem;color:#374151">
+        <div class="s4l-collapse-body s4l-soft"><div class="s4l-soft-inner"><ul style="padding-left:16px;margin:0;font-size:0.75rem;color:#374151">
           ${item.returnHistory.slice().sort((a, b) => new Date(a.at) - new Date(b.at)).map(h =>
             `<li>${new Date(h.at).toLocaleString()} — ${escHtml(h.note || h.type)}${h.quantity > 0 ? ` ×${h.quantity}` : ''}</li>`
           ).join('')}
-        </ul>
+        </ul></div></div>
       </div>`
     : '';
 
@@ -566,11 +566,11 @@ async function loadOrder() {
           <button type="button" class="s4l-collapse-toggle" style="font-size:0.75rem;color:#6b7280">
             Status history (${order.statusHistory.length}) <span class="s4l-collapse-caret">▾</span>
           </button>
-          <ul class="s4l-collapse-body" style="padding-left:16px;font-size:0.75rem;color:#374151">
+          <div class="s4l-collapse-body s4l-soft"><div class="s4l-soft-inner"><ul style="padding-left:16px;margin:0;font-size:0.75rem;color:#374151">
             ${order.statusHistory.slice().sort((a, b) => new Date(a.date) - new Date(b.date)).map(h =>
               `<li>${new Date(h.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} — ${escHtml(h.status)}${h.note ? ` (${escHtml(h.note)})` : ''}</li>`
             ).join('')}
-          </ul>
+          </ul></div></div>
         </div>`
       : '';
 
@@ -809,8 +809,17 @@ document.addEventListener('click', async (e) => {
   // can't be CSS-animated; toggled the same way as the actions menu now.
   const collapseToggle = e.target.closest('.s4l-collapse-toggle');
   if (collapseToggle) {
-    collapseToggle.classList.toggle('open');
-    collapseToggle.nextElementSibling?.classList.toggle('open');
+  // Only one open at a time: opening this one softly closes the others
+  // (same as the admin Orders/Users/Vendors rows).
+    const opening = !collapseToggle.classList.contains('open');
+    if (opening) {
+      document.querySelectorAll('.s4l-collapse-toggle.open').forEach(t => {
+        t.classList.remove('open');
+        t.nextElementSibling?.classList.remove('open');
+      });
+    }
+    collapseToggle.classList.toggle('open', opening);
+    collapseToggle.nextElementSibling?.classList.toggle('open', opening);
     return;
   }
 

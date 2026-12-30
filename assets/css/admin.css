@@ -2079,11 +2079,11 @@ body.admin-users .admin-users-table thead th {
    0.45s as the admin list rows, instead of the shared max-height cap that
    pops open / snaps shut. Markup: .s4l-collapse-body.s4l-soft > .s4l-soft-inner */
 .od-tools-toggle { font-weight: 600; color: #374151; margin: 4px 0; }
-.s4l-collapse-body.s4l-soft {
+.s4l-soft, .s4l-collapse-body.s4l-soft {
   display: grid;
   grid-template-rows: 0fr;
   max-height: none;
   transition: grid-template-rows 0.45s cubic-bezier(0.4, 0, 0.2, 1), margin-top 0.45s ease;
 }
-.s4l-collapse-body.s4l-soft.open { grid-template-rows: 1fr; max-height: none; }
-.s4l-soft-inner { min-height: 0; overflow: hidden; }
+.s4l-soft.open, .s4l-collapse-body.s4l-soft.open { grid-template-rows: 1fr; max-height: none; }
+.s4l-soft-inner { min-height: 0; overflow: hidden; margin: 0 !important; } /* page styles (e.g. div margins) must not leave a sliver when closed */

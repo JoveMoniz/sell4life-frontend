@@ -43,9 +43,19 @@ const STATUS_LABELS = {
       const header = e.target.closest('.dp-card-header');
       if (!header) return;
       const cardBody = header.nextElementSibling;
+      // Only one open at a time: opening this one softly closes the others
+      // (same as the admin Orders/Users/Vendors rows).
+      const opening = !cardBody.classList.contains('open');
+      if (opening) {
+        body.querySelectorAll('.dp-card-body.open').forEach(b => {
+          b.classList.remove('open');
+          const ic = b.previousElementSibling?.querySelector('.dp-expand');
+          if (ic) ic.textContent = '▼';
+        });
+      }
+      cardBody.classList.toggle('open', opening);
       const icon = header.querySelector('.dp-expand');
-      cardBody.classList.toggle('open');
-      if (icon) icon.textContent = cardBody.classList.contains('open') ? '▲' : '▼';
+      if (icon) icon.textContent = opening ? '▲' : '▼';
     });
 
     // Form submissions
@@ -87,7 +97,7 @@ function renderCard(d) {
       <span class="dp-stripe-id">${esc(d.stripeDisputeId)}</span>
       <span class="dp-expand">▼</span>
     </div>
-    <div class="dp-card-body">
+    <div class="dp-card-body s4l-soft"><div class="s4l-soft-inner"><div class="dp-card-pad">
       <div class="dp-reason">
         <strong>Dispute Reason</strong>${esc(reason) || '—'}
       </div>
@@ -117,7 +127,7 @@ function renderCard(d) {
       </div>`
           : `<p style="font-size:13px;color:#6b7280;margin:0">This dispute is <strong>${esc(statusLabel)}</strong> — no further evidence can be submitted.</p>`
       }
-    </div>
+    </div></div></div>
   </div>`;
 }
 

@@ -7016,3 +7016,15 @@ body.vp-marquee-active {
   color: var(--s4l-primary);
 }
 
+/* Soft collapse — used site-wide for inline details. Animates to the
+   content's real height (grid rows 0fr → 1fr) in 0.45s, same as the admin
+   list rows. Markup: <X class="... s4l-soft"><div class="s4l-soft-inner">…</div></X>;
+   add/remove .open to open/close. */
+.s4l-soft, .s4l-collapse-body.s4l-soft {
+  display: grid;
+  grid-template-rows: 0fr;
+  max-height: none;
+  transition: grid-template-rows 0.45s cubic-bezier(0.4, 0, 0.2, 1), margin-top 0.45s ease;
+}
+.s4l-soft.open, .s4l-collapse-body.s4l-soft.open { grid-template-rows: 1fr; max-height: none; }
+.s4l-soft-inner { min-height: 0; overflow: hidden; margin: 0 !important; } /* page styles (e.g. div margins) must not leave a sliver when closed */

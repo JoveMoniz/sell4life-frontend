@@ -291,7 +291,7 @@ async function loadOrderDetails() {
 
       <div class="order-history">
         <button type="button" class="order-history-toggle">Order activity <span class="oh-caret">▾</span></button>
-        <ul class="order-history-list">
+        <div class="order-history-list"><div class="s4l-soft-inner"><ul class="order-history-items">
           ${Array.isArray(order.statusHistory)
             ? order.statusHistory.slice()
                 .sort((a, b) => {
@@ -309,7 +309,7 @@ async function loadOrderDetails() {
                   <span class="history-date">${new Date(h.date).toLocaleString()}</span>
                 </li>`).join('')
             : ''}
-        </ul>
+        </ul></div></div>
       </div>
 
       <div class="order-items">

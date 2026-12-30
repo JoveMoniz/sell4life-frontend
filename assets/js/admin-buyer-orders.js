@@ -225,7 +225,7 @@ function renderOrders(orders) {
           ${refundTag}
           <span style="font-size:11px;color:#9ca3af;margin-left:4px">▾</span>
         </div>
-        <div class="bo-order-body" id="body-${o._id}">
+        <div class="bo-order-body s4l-soft" id="body-${o._id}"><div class="s4l-soft-inner"><div class="bo-order-pad">
           <table class="bo-items-table">
             <thead>
               <tr>
@@ -250,7 +250,7 @@ function renderOrders(orders) {
               ${o.refundTotal > 0 ? `<div style="color:#b91c1c;font-size:12px">−${fmt(o.refundTotal)} refunded</div>` : ''}
             </div>
           </div>
-        </div>
+        </div></div></div>
       </div>`;
     })
     .join('');
@@ -260,6 +260,11 @@ function renderOrders(orders) {
     const header = e.target.closest('.bo-order-header');
     if (!header) return;
     const body = document.getElementById('body-' + header.dataset.orderId);
-    if (body) body.classList.toggle('open');
+    if (!body) return;
+    // Only one open at a time: opening this one softly closes the others
+    // (same as the admin Orders/Users/Vendors rows).
+    const opening = !body.classList.contains('open');
+    if (opening) list.querySelectorAll('.bo-order-body.open').forEach(b => b.classList.remove('open'));
+    body.classList.toggle('open', opening);
   });
 }

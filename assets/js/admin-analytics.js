@@ -651,15 +651,27 @@ document.addEventListener('click', (e) => {
   const detail = document.querySelector(`.an-session-detail[data-i="${btn.dataset.i}"]`);
   if (!detail) return;
   // Soft open/close (CSS eases the row's height), same feel as the
-  // admin Orders/Users/Vendors rows.
-  const open = detail.classList.toggle('open');
+  // admin Orders/Users/Vendors rows. Only one open at a time: opening
+  // a session softly closes whichever one was open.
+  const open = !detail.classList.contains('open');
+  if (open) {
+    document.querySelectorAll('.an-session-detail.open').forEach((d) => {
+      setSessionOpen(d, document.querySelector(`.an-session-toggle[data-i="${d.dataset.i}"]`), false);
+    });
+  }
+  setSessionOpen(detail, btn, open);
+});
+
+function setSessionOpen(detail, btn, open) {
+  detail.classList.toggle('open', open);
+  if (!btn) return;
   btn.textContent = open ? 'Close' : 'Details';
   // "Close" stands out from "Details": solid teal
   btn.style.background = open ? '#0b6b6a' : '#fff';
   btn.style.color = open ? '#fff' : '';
   btn.style.borderColor = open ? '#0b6b6a' : '#d1d5db';
   btn.closest('tr')?.classList.toggle('an-session-open', open);
-});
+}
 
 // Click anywhere on a session row = press its Details/Close button.
 document.addEventListener('click', (e) => {
