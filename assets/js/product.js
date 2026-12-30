@@ -181,6 +181,21 @@ console.log('product.js loaded');
     : null;
   const _oosLabel = _vendorType === 'casual' ? 'Sold' : 'Out of stock';
 
+  // ── Warranty (refurbished listings only) ──────────────────
+  // Shows the seller's own wording; an empty field says so plainly
+  // rather than hiding it, so buyers always know where they stand.
+  const warrantyBox = document.getElementById('pd-warranty');
+  if (warrantyBox) {
+    if (_vendorType === 'refurbished') {
+      const w = String(product.warrantyPeriod || '').trim();
+      document.getElementById('pd-warranty-text').textContent = w ? `Warranty: ${w}` : 'No seller warranty';
+      warrantyBox.classList.toggle('pd-warranty-none', !w);
+      warrantyBox.style.display = '';
+    } else {
+      warrantyBox.style.display = 'none';
+    }
+  }
+
   // ── Price ──────────────────────────────────────────────────
   if ($('.product-price')) {
     $('.product-price').textContent = fmtPrice(product.price);

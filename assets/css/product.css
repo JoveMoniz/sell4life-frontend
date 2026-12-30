@@ -903,3 +903,9 @@ body {
   border-color: #0b6b6a;
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0b6b6a;
 }
+
+/* Refurbished: seller warranty under the price */
+.pd-warranty { margin: 10px 0 4px; padding: 9px 12px; border: 1px solid #ccfbf1; background: #f0fdfa; border-radius: 10px; }
+.pd-warranty-main { margin: 0; font-size: 0.95rem; font-weight: 700; color: #0b6b6a; display: flex; align-items: center; gap: 6px; }
+.pd-warranty.pd-warranty-none .pd-warranty-main { color: #6b7280; }
+.pd-warranty-sub { margin: 3px 0 0 24px; font-size: 0.78rem; color: #6b7280; }
