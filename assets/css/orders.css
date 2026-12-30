@@ -441,19 +441,21 @@ body {
 .order-history:hover .oh-caret {
   transform: rotate(180deg);
 }
+/* Soft open/close to the real height (0.45s, same as everywhere else);
+   hover still peeks it, a click pins it open. */
 .order-history-list {
-  list-style: none;
+  display: grid;
+  grid-template-rows: 0fr;
   margin: 0;
-  padding: 0;
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 0.25s ease, margin-top 0.25s ease;
+  transition: grid-template-rows 0.45s cubic-bezier(0.4, 0, 0.2, 1), margin-top 0.45s ease;
 }
 .order-history:hover .order-history-list,
 .order-history-list.open {
-  max-height: 600px;
+  grid-template-rows: 1fr;
   margin-top: 10px;
 }
+.order-history-list .s4l-soft-inner { min-height: 0; overflow: hidden; margin: 0 !important; } /* page styles (e.g. div margins) must not leave a sliver when closed */
+.order-history-items { list-style: none; margin: 0; padding: 0; }
 .order-history-list li {
   display: flex;
   justify-content: space-between;
@@ -536,3 +538,16 @@ body {
   }
   .order-actions-menu { min-width: 180px; }
 }
+
+/* Soft collapse — used site-wide for inline details. Animates to the
+   content's real height (grid rows 0fr → 1fr) in 0.45s, same as the admin
+   list rows. Markup: <X class="... s4l-soft"><div class="s4l-soft-inner">…</div></X>;
+   add/remove .open to open/close. */
+.s4l-soft, .s4l-collapse-body.s4l-soft {
+  display: grid;
+  grid-template-rows: 0fr;
+  max-height: none;
+  transition: grid-template-rows 0.45s cubic-bezier(0.4, 0, 0.2, 1), margin-top 0.45s ease;
+}
+.s4l-soft.open, .s4l-collapse-body.s4l-soft.open { grid-template-rows: 1fr; max-height: none; }
+.s4l-soft-inner { min-height: 0; overflow: hidden; margin: 0 !important; } /* page styles (e.g. div margins) must not leave a sliver when closed */
