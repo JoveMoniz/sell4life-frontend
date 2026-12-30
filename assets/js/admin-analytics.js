@@ -635,9 +635,11 @@ function renderSessions(rows) {
         <td>${s.purchasedNearby ? '<svg class="s4l-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0;"><path d="M5 13l4 4L19 7"/></svg> Yes' : (s.loggedIn ? 'No' : 'Not signed in')}</td>
         <td><button type="button" class="an-session-toggle" data-i="${i}" style="padding:3px 10px;font-size:11px;border:1px solid #d1d5db;border-radius:5px;background:#fff;cursor:pointer">Details</button></td>
       </tr>
-      <tr class="an-session-detail" data-i="${i}" hidden>
-        <td colspan="7" style="background:#f9fafb">
+      <tr class="an-session-detail" data-i="${i}">
+        <td colspan="7">
+          <div class="an-detail-wrap"><div class="an-detail-inner"><div class="an-detail-pad">
           ${s.events.length ? s.events.map((e) => eventDetailLine(e, s.loggedIn)).join('') : '<span class="an-empty">No events recorded</span>'}
+          </div></div></div>
         </td>
       </tr>`;
   }).join('');
@@ -648,13 +650,15 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   const detail = document.querySelector(`.an-session-detail[data-i="${btn.dataset.i}"]`);
   if (!detail) return;
-  detail.hidden = !detail.hidden;
-  btn.textContent = detail.hidden ? 'Details' : 'Close';
+  // Soft open/close (CSS eases the row's height), same feel as the
+  // admin Orders/Users/Vendors rows.
+  const open = detail.classList.toggle('open');
+  btn.textContent = open ? 'Close' : 'Details';
   // "Close" stands out from "Details": solid teal
-  btn.style.background = detail.hidden ? '#fff' : '#0b6b6a';
-  btn.style.color = detail.hidden ? '' : '#fff';
-  btn.style.borderColor = detail.hidden ? '#d1d5db' : '#0b6b6a';
-  btn.closest('tr')?.classList.toggle('an-session-open', !detail.hidden);
+  btn.style.background = open ? '#0b6b6a' : '#fff';
+  btn.style.color = open ? '#fff' : '';
+  btn.style.borderColor = open ? '#0b6b6a' : '#d1d5db';
+  btn.closest('tr')?.classList.toggle('an-session-open', open);
 });
 
 // Click anywhere on a session row = press its Details/Close button.
