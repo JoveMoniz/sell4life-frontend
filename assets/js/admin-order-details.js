@@ -784,7 +784,7 @@ async function loadOrder() {
               <button type="button" class="s4l-collapse-toggle" style="font-size:0.75rem;color:#6b7280">
                 History <span class="s4l-collapse-caret">▾</span>
               </button>
-              <div class="s4l-collapse-body">${itemHistory}</div>
+              <div class="s4l-collapse-body s4l-soft"><div class="s4l-soft-inner">${itemHistory}</div></div>
             </div>`
           : titleHtml;
 
