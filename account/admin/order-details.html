@@ -11,7 +11,7 @@
 
     <link rel="icon" type="image/png" href="/assets/images/hero/favicon.png" />
 
-    <link rel="stylesheet" href="/assets/css/admin.css?v=20261210b" />
+    <link rel="stylesheet" href="/assets/css/admin.css?v=20261230a" />
     <link rel="stylesheet" href="/assets/css/order-status.css?v=20260905a" />
     <style>#logoutBtn { padding: 5px 10px; font-size: 12px; font-weight: 500; }</style>
     <style>
@@ -168,8 +168,10 @@
         <p id="result"></p>
 
         <!-- TEMPORARY — while we're verifying the CJ order status sync worker -->
-        <details class="od-tools">
-        <summary>Admin tools</summary>
+        <!-- Same soft open/close as Item History (a native <details> snaps shut) -->
+        <div class="od-tools">
+        <button type="button" class="s4l-collapse-toggle od-tools-toggle">Admin tools <span class="s4l-collapse-caret">▾</span></button>
+        <div class="s4l-collapse-body od-tools-body"><div class="od-tools-inner">
         <button id="cjSyncNowBtn">Force CJ Sync Now</button>
         <button id="cjEligibilityBtn">Check CJ Eligibility</button>
         <button id="cjSyncMatchBtn">Trace Sync Match</button>
@@ -182,7 +184,8 @@
         <button id="cjTestUsShippingBtn">Test Shipping Quote (first item, multi-country)</button>
         <button id="backfillVendorStatusBtn">Backfill Vendor Status (All Orders)</button>
         <button id="backfillDeliveredNotifyBtn">Send Missed Delivered Notifications (All Orders)</button>
-        </details>
+        </div></div>
+        </div>
         <pre id="cjSyncResult" style="white-space:pre-wrap;font-size:0.8rem;margin-top:8px;display:none"></pre>
       </section>
 
