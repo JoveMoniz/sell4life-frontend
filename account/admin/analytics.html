@@ -222,6 +222,13 @@
       .an-table tr:hover td { background: #f9fafb; }
       #an-sessions > tr:not(.an-session-detail) { cursor: pointer; }
       #an-sessions > tr.an-session-open > td { background: #eef6f6; }
+      /* Session details: eased open/close to the real height (0.45s, same as admin list rows) */
+      #an-sessions > tr.an-session-detail > td { padding: 0; border-bottom: none; background: transparent; transition: background 0.45s ease; }
+      #an-sessions > tr.an-session-detail.open > td { border-bottom: 1px solid #f3f4f6; background: #f9fafb; }
+      .an-detail-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.45s cubic-bezier(0.4, 0, 0.2, 1); }
+      .an-session-detail.open .an-detail-wrap { grid-template-rows: 1fr; }
+      .an-detail-inner { min-height: 0; overflow: hidden; }
+      .an-detail-pad { padding: 10px 12px; }
       .an-num { text-align: right; font-variant-numeric: tabular-nums; }
 
       .an-bar-cell {
@@ -576,7 +583,7 @@
     <script src="/assets/js/icons.js"></script>
     <script src="/assets/js/client-info.js?v=20261210c"></script>
     <script src="/assets/js/require-admin.js"></script>
-    <script type="module" src="/assets/js/admin-analytics.js?v=20261226a"></script>
+    <script type="module" src="/assets/js/admin-analytics.js?v=20261230a"></script>
     <script type="module" src="/assets/js/admin-logout.js?v=20260621"></script>
     <script src="/assets/js/filter-reset.js?v=20261221a" defer></script>
   </body>
