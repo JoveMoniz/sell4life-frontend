@@ -909,3 +909,6 @@ body {
 .pd-warranty-main { margin: 0; font-size: 0.95rem; font-weight: 700; color: #0b6b6a; display: flex; align-items: center; gap: 6px; }
 .pd-warranty.pd-warranty-none .pd-warranty-main { color: #6b7280; }
 .pd-warranty-sub { margin: 3px 0 0 24px; font-size: 0.78rem; color: #6b7280; }
+.pd-refurb-facts { margin: 4px 0 0 24px; font-size: 0.85rem; font-weight: 600; color: #374151; }
+.pd-refurb-notes { margin: 4px 0 0 24px; font-size: 0.85rem; color: #374151; white-space: pre-line; overflow-wrap: anywhere; }
+.pd-refurb-notes strong { font-weight: 600; }

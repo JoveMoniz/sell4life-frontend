@@ -190,6 +190,25 @@ console.log('product.js loaded');
       const w = String(product.warrantyPeriod || '').trim();
       document.getElementById('pd-warranty-text').textContent = w ? `Warranty: ${w}` : 'No seller warranty';
       warrantyBox.classList.toggle('pd-warranty-none', !w);
+      // Condition grade + testing, then the seller's refurbishment notes.
+      // Only shown when the seller filled them in.
+      const TESTED_LABEL = { 'Fully Tested': 'Fully tested', 'Partially Tested': 'Partly tested', 'Untested': 'Not tested' };
+      const facts = [];
+      if (product.conditionGrade) facts.push(`Condition: ${product.conditionGrade}`);
+      if (TESTED_LABEL[product.testedStatus]) facts.push(TESTED_LABEL[product.testedStatus]);
+      const factsEl = document.getElementById('pd-refurb-facts');
+      if (factsEl) { factsEl.textContent = facts.join(' · '); factsEl.style.display = facts.length ? '' : 'none'; }
+      const notes = String(product.refurbishmentNotes || '').trim();
+      const notesEl = document.getElementById('pd-refurb-notes');
+      if (notesEl) {
+        notesEl.textContent = '';
+        if (notes) {
+          const b = document.createElement('strong');
+          b.textContent = 'Refurbishment notes: ';
+          notesEl.append(b, notes);
+        }
+        notesEl.style.display = notes ? '' : 'none';
+      }
       warrantyBox.style.display = '';
     } else {
       warrantyBox.style.display = 'none';
