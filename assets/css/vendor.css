@@ -7028,3 +7028,29 @@ body.vp-marquee-active {
 }
 .s4l-soft.open, .s4l-collapse-body.s4l-soft.open { grid-template-rows: 1fr; max-height: none; }
 .s4l-soft-inner { min-height: 0; overflow: hidden; margin: 0 !important; } /* page styles (e.g. div margins) must not leave a sliver when closed */
+
+/* Seller forms: round "?" help button with an explanation on hover / tap.
+   Markup: <label class="ap-label-tip">Name <span class="ap-info" tabindex="0">?</span><span class="ap-info-tip">…</span></label>
+   The explanation spans the field's width so it never runs off a phone screen. */
+.ap-label-tip { position: relative; }
+.ap-info {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; margin: 0 2px 0 4px; border-radius: 50%;
+  background: #e6f2f2; color: #0b6b6a; border: 1px solid #0b6b6a;
+  font-size: 11px; font-weight: 700; line-height: 1; cursor: help;
+  vertical-align: 2px; user-select: none;
+}
+.ap-info:hover, .ap-info:focus { background: #0b6b6a; color: #fff; outline: none; }
+.ap-info-tip {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 30;
+  margin-top: 6px; padding: 10px 12px; border-radius: 8px;
+  background: #1f2937; color: #f9fafb; font-size: 0.8rem; font-weight: 400; line-height: 1.45;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+  opacity: 0; visibility: hidden; transform: translateY(-4px); pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
+}
+.ap-info-tip strong { color: #fff; font-weight: 700; }
+.ap-info:hover + .ap-info-tip, .ap-info:focus + .ap-info-tip {
+  opacity: 1; visibility: visible; transform: translateY(0);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0s;
+}
