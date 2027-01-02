@@ -154,6 +154,7 @@ function buildItemHTML(item) {
         </div>
         <div class="sn-note">You'll find it on the label, on the box, or in the device's settings (About). It's checked against the item the seller sent you.</div>
         <div class="sn-msg rs-msg" aria-live="polite"></div>
+        <div class="rs-check" aria-live="polite"></div>
       </div>` : ''}
       <label style="display:block;margin-bottom:8px;font-size:0.85rem">
         Additional details (optional):
@@ -690,6 +691,46 @@ startLiveUpdates(() => {
 });
 
 /* ======================================================
+   RETURN SERIAL INSTANT CHECK — after a scan, and when the buyer stops
+   typing. Only says match / no match (the seller's number stays private).
+====================================================== */
+async function rsCheck(box) {
+  const out = box.querySelector('.rs-check');
+  const input = box.querySelector('.rs-input');
+  const number = input.value.trim();
+  const seq = String(Date.now());
+  box.dataset.checkSeq = seq;
+  if (number.length < 3) { out.innerHTML = ''; out.className = 'rs-check'; return; }
+  const itemId  = box.closest('.item-return-form')?.id.replace('return-form-', '');
+  const orderId = new URLSearchParams(window.location.search).get('id');
+  try {
+    const res = await authFetch(`${API}/orders/${orderId}/items/${itemId}/serial/check`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ serialNumber: number }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (box.dataset.checkSeq !== seq) return;          // a newer check is running
+    if (data.match === true) {
+      out.className = 'rs-check rs-check-ok';
+      out.textContent = '✓ This matches the item the seller sent.';
+    } else if (data.match === false) {
+      out.className = 'rs-check rs-check-bad';
+      out.textContent = '⚠ This doesn’t match the item the seller sent. Please check the label on the item: a typo is easy to make. You can still send the request, but the seller will be told it doesn’t match.';
+    } else {
+      out.className = 'rs-check'; out.textContent = '';
+    }
+  } catch { /* the check on submit still applies */ }
+}
+let rsTypingTimer;
+document.addEventListener('input', (e) => {
+  if (!e.target.classList || !e.target.classList.contains('rs-input')) return;
+  const box = e.target.closest('.rs-box');
+  delete box.dataset.checkSeq;
+  const out = box.querySelector('.rs-check'); out.textContent = ''; out.className = 'rs-check';
+  clearTimeout(rsTypingTimer);
+  rsTypingTimer = setTimeout(() => rsCheck(box), 700);
+});
+
+/* ======================================================
    RETURN SERIAL SCAN — photo of the serial label on the item being
    returned: read on the phone (barcode) or by the server; the buyer checks
    the number before sending. The photo is kept as evidence for the seller.
@@ -724,6 +765,7 @@ document.addEventListener('change', async (e) => {
       box.dataset.scanValue = found;
       box.dataset.scanSource = barcode ? 'barcode' : 'photo';
       msg('Check it matches the label on the item.', 'ok');
+      rsCheck(box);
     } else {
       delete box.dataset.scanValue;
       msg('Couldn’t read a serial from the photo. Please type it in.', 'warn');
