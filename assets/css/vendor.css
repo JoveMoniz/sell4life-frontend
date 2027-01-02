@@ -7028,3 +7028,51 @@ body.vp-marquee-active {
 }
 .s4l-soft.open, .s4l-collapse-body.s4l-soft.open { grid-template-rows: 1fr; max-height: none; }
 .s4l-soft-inner { min-height: 0; overflow: hidden; margin: 0 !important; } /* page styles (e.g. div margins) must not leave a sliver when closed */
+
+/* Seller forms: round "?" help button with an explanation on hover / tap.
+   Markup: <label class="ap-label-tip">Name <span class="ap-info" tabindex="0">?</span><span class="ap-info-tip">…</span></label>
+   The explanation spans the field's width so it never runs off a phone screen. */
+.ap-label-tip { position: relative; }
+.ap-info {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; margin: 0 2px 0 4px; border-radius: 50%;
+  background: #e6f2f2; color: #0b6b6a; border: 1px solid #0b6b6a;
+  font-size: 11px; font-weight: 700; line-height: 1; cursor: help;
+  vertical-align: 2px; user-select: none;
+}
+.ap-info:hover, .ap-info:focus { background: #0b6b6a; color: #fff; outline: none; }
+.ap-info-tip {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 30;
+  margin-top: 6px; padding: 10px 12px; border-radius: 8px;
+  background: #1f2937; color: #f9fafb; font-size: 0.8rem; font-weight: 400; line-height: 1.45;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+  opacity: 0; visibility: hidden; transform: translateY(-4px); pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
+}
+.ap-info-tip strong { color: #fff; font-weight: 700; }
+.ap-info:hover + .ap-info-tip, .ap-info:focus + .ap-info-tip {
+  opacity: 1; visibility: visible; transform: translateY(0);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0s;
+}
+/* Serial number at shipping (seller order details) */
+.sn-box{margin-top:12px;padding:10px 12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;font-size:0.8rem;color:#374151;max-width:520px}
+.sn-title{font-weight:600}
+.sn-opt,.sn-src{font-weight:400;color:#6b7280}
+.sn-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.sn-value{font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em}
+.sn-link{background:none;border:none;padding:0;color:#0b6b6a;text-decoration:underline;cursor:pointer;font-size:0.78rem}
+.sn-form{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sn-input{flex:1 1 180px;min-width:0;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:0.85rem;text-transform:uppercase}
+.sn-btn{padding:6px 12px;border:1px solid #0b6b6a;border-radius:4px;background:#fff;color:#0b6b6a;cursor:pointer;font-size:0.8rem;white-space:nowrap}
+.sn-btn.sn-save{background:#0b6b6a;color:#fff}
+.sn-btn:disabled{opacity:.6;cursor:wait}
+.sn-msg{margin-top:6px;font-size:0.76rem;min-height:0}
+.sn-msg:empty{display:none}
+.sn-msg.sn-ok{color:#15803d}
+.sn-msg.sn-warn{color:#b45309}
+.sn-msg.sn-err{color:#b91c1c}
+.sn-note{margin-top:6px;font-size:0.72rem;color:#9ca3af}
+.sn-ret{margin-top:8px;padding:6px 8px;border-radius:4px}
+.sn-ret-ok{background:#f0fdf4;color:#166534}
+.sn-ret-bad{background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c}
+.sn-ret-help{margin-top:4px;font-size:0.74rem;color:#7f1d1d}

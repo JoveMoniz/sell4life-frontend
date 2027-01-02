@@ -158,6 +158,9 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
     badge(STATUS_BADGE, item.status || 'Pending'),
     badge('return', item.returnStatus),
     badge('refund', item.refundStatus),
+    item.returnSerial && item.returnSerial.match === false
+      ? '<span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:0.72rem;font-weight:600;background:#fee2e2;color:#b91c1c">Serial mismatch</span>'
+      : '',
   ].filter(Boolean).join(' ');
 
   const qtyDetail = [
@@ -233,7 +236,7 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
     if (a.type === 'Return Rejected') {
       return `
         <button class="vendor-item-btn"
-          data-type="Return Rejected" data-order-id="${id}" data-item-id="${a.itemId}"
+          data-type="Return Rejected" data-order-id="${id}" data-item-id="${a.itemId}"${item.returnSerial && item.returnSerial.match === false ? ' data-reject-reason="Serial number doesn’t match the item that was sent"' : ''}
           style="margin-top:6px;padding:5px 12px;background:#b91c1c;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.82rem">
           Reject Return
         </button>`;
@@ -455,6 +458,7 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
                <strong>${item.trackingNumber}</strong>${item.carrier ? ` via ${item.carrier}` : ''}
              </div>`
           : ''}
+        ${serialBlockHTML(item, id)}
         ${historyHTML}
         ${scheduledRefundHTML}
         <div class="order-actions-wrapper" style="margin-top:14px">
@@ -472,6 +476,163 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
       <div class="order-price">${gbp(qty * price)}</div>
     </div>`;
 }
+
+/* ======================================================
+   SERIAL NUMBER AT SHIPPING — private to this seller.
+   Photo the label: the phone's barcode reader tries first,
+   then Sell4Life reads the photo; the seller checks and saves.
+====================================================== */
+const SERIAL_SOURCE_LABEL = { barcode: 'scanned barcode', photo: 'read from photo', typed: 'typed' };
+function serialBlockHTML(item, orderId) {
+  if (item.cjOrderId) return '';
+  if (!['Processing', 'Shipped', 'Delivered'].includes(item.status)) return '';
+  const rs = item.returnStatus && item.returnStatus !== 'none' ? item.returnStatus : '';
+  const s = item.shippedSerial || {};
+  const ids = `data-order-id="${orderId}" data-item-id="${item._id}"`;
+  const note = '<div class="sn-note">Only you can see this. Never shown to buyers. If the item comes back, check the serial matches.</div>';
+  if (s.number) {
+    return `<div class="sn-box" ${ids}>
+      <div class="sn-row"><span class="sn-title">Serial sent:</span> <strong class="sn-value">${escHtml(s.number)}</strong>
+        <span class="sn-src">(${SERIAL_SOURCE_LABEL[s.source] || 'recorded'})</span>
+        ${s.photoId ? `<button type="button" class="sn-link sn-view" data-photo-id="${s.photoId}">View photo</button>` : ''}
+        ${rs ? '<span class="sn-src">· locked, a return has started</span>' : '<button type="button" class="sn-link sn-change">Change</button>'}
+      </div>
+      <div class="sn-edit" hidden>${serialEditHTML(s.number)}</div>
+      ${returnSerialHTML(item)}
+      ${note}
+    </div>`;
+  }
+  if (rs) return '';
+  return `<div class="sn-box" ${ids}>
+    <div class="sn-title">Serial number of the item you're sending <span class="sn-opt">(recommended)</span></div>
+    <div class="sn-edit">${serialEditHTML(item.listingSerial || '')}</div>
+    ${item.listingSerial ? '<div class="sn-note">Filled in from your listing. Check it matches the item in the box.</div>' : ''}
+    ${note}
+  </div>`;
+}
+// What the buyer entered on the return form, checked against the serial sent.
+function returnSerialHTML(item) {
+  const r = item.returnSerial;
+  if (!r || !r.number) return '';
+  const photo = r.photoId ? ` <button type="button" class="sn-link sn-view" data-photo-id="${r.photoId}">View buyer's photo</button>` : '';
+  if (r.match) {
+    return `<div class="sn-ret sn-ret-ok">✓ Buyer's serial matches: <strong class="sn-value">${escHtml(r.number)}</strong>${photo}</div>`;
+  }
+  return `<div class="sn-ret sn-ret-bad">
+      <strong>⚠ Serial doesn't match.</strong> The buyer gave <strong class="sn-value">${escHtml(r.number)}</strong>${photo}
+      <div class="sn-ret-help">They were warned and sent the request anyway. It could be a typo, or a different unit. ${item.returnStatus === 'requested'
+        ? 'You can ask them in Messages, or use Actions → Reject Return, which gives the reason "Serial number doesn\'t match".'
+        : 'When it arrives, check the serial on the item against the one you sent.'}</div>
+    </div>`;
+}
+function serialEditHTML(value) {
+  return `<div class="sn-form">
+      <input type="text" class="sn-input" maxlength="64" placeholder="e.g. IMEI or S/N" value="${escHtml(value)}" autocomplete="off" spellcheck="false">
+      <button type="button" class="sn-btn sn-scan">📷 Scan label</button>
+      <button type="button" class="sn-btn sn-save">Save</button>
+      <input type="file" class="sn-file" accept="image/*" capture="environment" hidden>
+    </div>
+    <div class="sn-msg" aria-live="polite"></div>`;
+}
+
+function snMsg(box, text, kind) {
+  const el = box.querySelector('.sn-msg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'sn-msg' + (kind ? ' sn-' + kind : '');
+}
+
+document.addEventListener('click', async (e) => {
+  const box = e.target.closest('.sn-box');
+  if (!box) return;
+  const { orderId: oid, itemId } = box.dataset;
+
+  if (e.target.closest('.sn-change')) {
+    const edit = box.querySelector('.sn-edit');
+    edit.hidden = !edit.hidden;
+    if (!edit.hidden) edit.querySelector('.sn-input')?.focus();
+    return;
+  }
+  if (e.target.closest('.sn-scan')) {
+    box.querySelector('.sn-file')?.click();
+    return;
+  }
+  const view = e.target.closest('.sn-view');
+  if (view) {
+    const win = window.open('', '_blank');
+    try {
+      const res = await authFetch(`${API_BASE}/vendor/orders/${oid}/items/${itemId}/serial/photo/${view.dataset.photoId}`);
+      if (!res.ok) throw new Error();
+      const url = URL.createObjectURL(await res.blob());
+      if (win) win.location.href = url; else window.location.href = url;
+    } catch {
+      win?.close();
+      alert('Could not open the photo.');
+    }
+    return;
+  }
+  const save = e.target.closest('.sn-save');
+  if (save) {
+    const input = box.querySelector('.sn-input');
+    const number = input.value.trim();
+    if (number.length < 3) { snMsg(box, 'Enter the serial number (at least 3 characters).', 'err'); input.focus(); return; }
+    // A value the scan filled and the seller didn't touch keeps its source.
+    const scanned = box.dataset.scanValue && box.dataset.scanValue === number;
+    const body = { number, source: scanned ? box.dataset.scanSource : 'typed' };
+    if (box.dataset.photoId) body.photoId = box.dataset.photoId;
+    save.disabled = true;
+    snMsg(box, 'Saving…');
+    try {
+      const res = await authFetch(`${API_BASE}/vendor/orders/${oid}/items/${itemId}/serial`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Could not save the serial number');
+      loadOrder();
+    } catch (err) {
+      snMsg(box, err.message, 'err');
+      save.disabled = false;
+    }
+  }
+});
+
+document.addEventListener('change', async (e) => {
+  if (!e.target.classList.contains('sn-file')) return;
+  const box = e.target.closest('.sn-box');
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!box || !file) return;
+  const { orderId: oid, itemId } = box.dataset;
+  const input = box.querySelector('.sn-input');
+  const scanBtn = box.querySelector('.sn-scan');
+  scanBtn.disabled = true;
+  snMsg(box, 'Reading the label…');
+  try {
+    const { image, barcode } = await window.s4lSerialPhoto(file);
+    const res = await authFetch(`${API_BASE}/vendor/orders/${oid}/items/${itemId}/serial/photo`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image, read: !barcode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'Could not upload the photo');
+    box.dataset.photoId = data.photoId;
+    const found = barcode || (data.read && data.read.serial) || '';
+    if (found) {
+      input.value = found;
+      box.dataset.scanValue = found;
+      box.dataset.scanSource = barcode ? 'barcode' : 'photo';
+      snMsg(box, 'Check it matches the label, then press Save. The photo is kept as your proof.', 'ok');
+    } else {
+      delete box.dataset.scanValue;
+      snMsg(box, "Couldn't read a serial from the photo. Type it in, then press Save. The photo is still kept as your proof.", 'warn');
+      input.focus();
+    }
+  } catch (err) {
+    snMsg(box, err.message || 'Could not read the photo', 'err');
+  } finally {
+    scanBtn.disabled = false;
+  }
+});
 
 /* ======================================================
    LOAD ORDER
@@ -733,7 +894,7 @@ function initGoodwillTimers() {
 /* ======================================================
    UPDATE ITEM STATUS (per-item endpoints)
 ====================================================== */
-async function updateItemStatus(oid, itemId, type, qty, condition) {
+async function updateItemStatus(oid, itemId, type, qty, condition, rejectReason) {
   let url, body;
 
   if (['Processing', 'Shipped', 'Delivered'].includes(type)) {
@@ -747,7 +908,7 @@ async function updateItemStatus(oid, itemId, type, qty, condition) {
     body = { quantity: qty };
   } else if (type === 'Return Rejected') {
     url  = `${API_BASE}/vendor/orders/${oid}/items/${itemId}/reject-return`;
-    body = { reason: 'Rejected by vendor' };
+    body = { reason: rejectReason || 'Rejected by vendor' };
   } else if (type === 'Returned') {
     url  = `${API_BASE}/vendor/orders/${oid}/items/${itemId}/mark-returned`;
     body = { quantity: qty, condition };
@@ -1001,7 +1162,9 @@ document.addEventListener('click', async (e) => {
       if (!confirmed) return;
     }
     if (type === 'Return Rejected') {
-      const confirmed = await showConfirm('Reject this return request?\n\nThe customer will be told the return was refused and will not be refunded.');
+      const confirmed = await showConfirm(itemBtn.dataset.rejectReason
+        ? `Reject this return because the serial number doesn't match?\n\nThe customer will be told: "${itemBtn.dataset.rejectReason}" and will not be refunded.`
+        : 'Reject this return request?\n\nThe customer will be told the return was refused and will not be refunded.');
       if (!confirmed) return;
     }
 
@@ -1009,7 +1172,7 @@ document.addEventListener('click', async (e) => {
     itemBtn.textContent = 'Updating...';
 
     try {
-      await updateItemStatus(oid, itemId, type, qty, condition);
+      await updateItemStatus(oid, itemId, type, qty, condition, itemBtn.dataset.rejectReason);
       location.reload();
     } catch (err) {
       showToast(err.message || 'Action failed', 'error');

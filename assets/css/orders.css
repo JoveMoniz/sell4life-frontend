@@ -551,3 +551,18 @@ body {
 }
 .s4l-soft.open, .s4l-collapse-body.s4l-soft.open { grid-template-rows: 1fr; max-height: none; }
 .s4l-soft-inner { min-height: 0; overflow: hidden; margin: 0 !important; } /* page styles (e.g. div margins) must not leave a sliver when closed */
+/* Return form: serial number of the item being returned */
+.sn-form{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.sn-input{flex:1 1 160px;min-width:0;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:0.85rem;text-transform:uppercase;box-sizing:border-box}
+.sn-btn{padding:6px 12px;border:1px solid #0b6b6a;border-radius:4px;background:#fff;color:#0b6b6a;cursor:pointer;font-size:0.8rem;white-space:nowrap}
+.sn-btn:disabled{opacity:.6;cursor:wait}
+.sn-note{margin-top:4px;font-size:0.74rem;color:#6b7280}
+.sn-msg{margin-top:4px;font-size:0.76rem}
+.sn-msg:empty{display:none}
+.sn-msg.sn-ok{color:#15803d !important}
+.sn-msg.sn-warn{color:#b45309 !important}
+.sn-msg.sn-err{color:#b91c1c !important}
+.rs-check:empty{display:none}
+.rs-check{margin-top:6px;padding:6px 8px;border-radius:4px;font-size:0.78rem}
+.rs-check-ok{background:#f0fdf4;color:#166534 !important}
+.rs-check-bad{background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c !important}

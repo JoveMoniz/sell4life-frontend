@@ -144,6 +144,18 @@ function buildItemHTML(item) {
           <option value="faulty_damaged_wrong_misdescribed">Item is faulty, damaged, wrong, or not as described</option>
         </select>
       </label>
+      ${item.serialRequired ? `
+      <div class="rs-box" style="margin-bottom:10px;font-size:0.85rem">
+        <label for="rs-input-${item._id}" style="display:block">Serial number of the item you're returning <span style="color:#b91c1c">*</span></label>
+        <div class="sn-form">
+          <input type="text" id="rs-input-${item._id}" class="sn-input rs-input" maxlength="64" placeholder="e.g. IMEI or S/N" autocomplete="off" spellcheck="false">
+          <button type="button" class="sn-btn rs-scan">📷 Scan label</button>
+          <input type="file" class="rs-file" accept="image/*" capture="environment" hidden>
+        </div>
+        <div class="sn-note">You'll find it on the label, on the box, or in the device's settings (About). It's checked against the item the seller sent you.</div>
+        <div class="sn-msg rs-msg" aria-live="polite"></div>
+        <div class="rs-check" aria-live="polite"></div>
+      </div>` : ''}
       <label style="display:block;margin-bottom:8px;font-size:0.85rem">
         Additional details (optional):
         <input class="return-reason-inp" type="text" placeholder="e.g. wrong size"
@@ -201,6 +213,9 @@ function buildItemHTML(item) {
           ? `<div style="font-size:0.8rem;color:#374151;margin-top:10px">
                Tracking: <strong>${escHtml(item.trackingNumber)}</strong>${item.carrier ? ` via ${escHtml(item.carrier)}` : ''}
              </div>`
+          : ''}
+        ${item.returnSerial && item.returnSerial.number
+          ? `<div style="font-size:0.75rem;color:#6b7280;margin-top:6px">Serial number you gave for the return: <strong>${escHtml(item.returnSerial.number)}</strong></div>`
           : ''}
         ${itemActions}
       </div>
@@ -531,6 +546,13 @@ function ensureReturnHandler() {
       return;
     }
 
+    // Scan the serial label for a return
+    const rsScan = e.target.closest('.rs-scan');
+    if (rsScan) {
+      rsScan.closest('.rs-box')?.querySelector('.rs-file')?.click();
+      return;
+    }
+
     // Submit return request
     const submitBtn = e.target.closest('.btn-submit-return');
     if (!submitBtn) return;
@@ -548,16 +570,45 @@ function ensureReturnHandler() {
       return;
     }
 
+    const payload = { quantity: qty, reason, reasonCategory };
+    const rsBox = form.querySelector('.rs-box');
+    if (rsBox) {
+      const rsInput = rsBox.querySelector('.rs-input');
+      const serialNumber = rsInput.value.trim();
+      if (serialNumber.length < 3) {
+        await showAlert('Please enter the serial number of the item you’re returning. You’ll find it on the label, the box, or in the device’s settings (About).');
+        rsInput.focus();
+        return;
+      }
+      payload.serialNumber = serialNumber;
+      if (rsBox.dataset.photoId) payload.serialPhotoId = rsBox.dataset.photoId;
+      payload.serialSource = rsBox.dataset.scanValue && rsBox.dataset.scanValue === serialNumber ? rsBox.dataset.scanSource : 'typed';
+    }
+
     submitBtn.disabled   = true;
     submitBtn.textContent = 'Submitting…';
 
     try {
-      const res = await authFetch(`${API}/orders/${orderId}/items/${itemId}/return-request`, {
+      const send = (body) => authFetch(`${API}/orders/${orderId}/items/${itemId}/return-request`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ quantity: qty, reason, reasonCategory }),
+        body:    JSON.stringify(body),
       });
-      const data = await res.json();
+      let res  = await send(payload);
+      let data = await res.json();
+      // Serial doesn't match the one the seller sent: warn, let them fix a
+      // typo, or send it anyway (the seller checks the item when it arrives).
+      if (res.status === 409 && data.code === 'SERIAL_MISMATCH') {
+        const sendAnyway = await showConfirm(
+          'This serial number doesn’t match the item the seller sent.\n\n' +
+          'Please check it against the label on the item: a typo is easy to make.\n\n' +
+          'If you’re sure it’s right, you can still send the request. The seller will be told it doesn’t match and will check the item when it arrives.\n\n' +
+          'Send the request anyway?'
+        );
+        if (!sendAnyway) { form.querySelector('.rs-input')?.focus(); return; }
+        res  = await send({ ...payload, confirmSerialMismatch: true });
+        data = await res.json();
+      }
       if (!res.ok) { await showAlert(data.error || 'Return request failed'); return; }
       location.reload();
     } catch (err) {
@@ -637,4 +688,92 @@ loadOrderDetails();
 
 startLiveUpdates(() => {
   refreshOrderStatus();
+});
+
+/* ======================================================
+   RETURN SERIAL INSTANT CHECK — after a scan, and when the buyer stops
+   typing. Only says match / no match (the seller's number stays private).
+====================================================== */
+async function rsCheck(box) {
+  const out = box.querySelector('.rs-check');
+  const input = box.querySelector('.rs-input');
+  const number = input.value.trim();
+  const seq = String(Date.now());
+  box.dataset.checkSeq = seq;
+  if (number.length < 3) { out.innerHTML = ''; out.className = 'rs-check'; return; }
+  const itemId  = box.closest('.item-return-form')?.id.replace('return-form-', '');
+  const orderId = new URLSearchParams(window.location.search).get('id');
+  try {
+    const res = await authFetch(`${API}/orders/${orderId}/items/${itemId}/serial/check`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ serialNumber: number }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (box.dataset.checkSeq !== seq) return;          // a newer check is running
+    if (data.match === true) {
+      out.className = 'rs-check rs-check-ok';
+      out.textContent = '✓ This matches the item the seller sent.';
+    } else if (data.match === false) {
+      out.className = 'rs-check rs-check-bad';
+      out.textContent = '⚠ This doesn’t match the item the seller sent. Please check the label on the item: a typo is easy to make. You can still send the request, but the seller will be told it doesn’t match.';
+    } else {
+      out.className = 'rs-check'; out.textContent = '';
+    }
+  } catch { /* the check on submit still applies */ }
+}
+let rsTypingTimer;
+document.addEventListener('input', (e) => {
+  if (!e.target.classList || !e.target.classList.contains('rs-input')) return;
+  const box = e.target.closest('.rs-box');
+  delete box.dataset.checkSeq;
+  const out = box.querySelector('.rs-check'); out.textContent = ''; out.className = 'rs-check';
+  clearTimeout(rsTypingTimer);
+  rsTypingTimer = setTimeout(() => rsCheck(box), 700);
+});
+
+/* ======================================================
+   RETURN SERIAL SCAN — photo of the serial label on the item being
+   returned: read on the phone (barcode) or by the server; the buyer checks
+   the number before sending. The photo is kept as evidence for the seller.
+====================================================== */
+document.addEventListener('change', async (e) => {
+  if (!e.target.classList || !e.target.classList.contains('rs-file')) return;
+  const box  = e.target.closest('.rs-box');
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!box || !file) return;
+  const form    = box.closest('.item-return-form');
+  const itemId  = form?.id.replace('return-form-', '');
+  const orderId = new URLSearchParams(window.location.search).get('id');
+  const input   = box.querySelector('.rs-input');
+  const scanBtn = box.querySelector('.rs-scan');
+  const msg     = (text, kind) => { const el = box.querySelector('.rs-msg'); el.textContent = text || ''; el.className = 'sn-msg rs-msg' + (kind ? ' sn-' + kind : ''); };
+  if (typeof window.s4lSerialPhoto !== 'function') { msg('Scanning isn’t available right now. Please type the number.', 'warn'); return; }
+  scanBtn.disabled = true;
+  msg('Reading the label…');
+  try {
+    const { image, barcode } = await window.s4lSerialPhoto(file);
+    const res = await authFetch(`${API}/orders/${orderId}/items/${itemId}/serial/photo`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image, read: !barcode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not upload the photo');
+    box.dataset.photoId = data.photoId;
+    const found = barcode || (data.read && data.read.serial) || '';
+    if (found) {
+      input.value = found;
+      box.dataset.scanValue = found;
+      box.dataset.scanSource = barcode ? 'barcode' : 'photo';
+      msg('Check it matches the label on the item.', 'ok');
+      rsCheck(box);
+    } else {
+      delete box.dataset.scanValue;
+      msg('Couldn’t read a serial from the photo. Please type it in.', 'warn');
+      input.focus();
+    }
+  } catch (err) {
+    msg(err.message || 'Could not read the photo', 'err');
+  } finally {
+    scanBtn.disabled = false;
+  }
 });

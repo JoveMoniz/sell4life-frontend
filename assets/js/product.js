@@ -187,7 +187,12 @@ console.log('product.js loaded');
   const warrantyBox = document.getElementById('pd-warranty');
   if (warrantyBox) {
     if (_vendorType === 'refurbished') {
-      const w = String(product.warrantyPeriod || '').trim();
+      // Empty, or the seller wrote "No warranty" / "None" / "N/A" etc:
+      // show the standard grey "No seller warranty" line.
+      let w = String(product.warrantyPeriod || '').trim();
+      const wl = w.toLowerCase().replace(/[.!]+$/, '');
+      if (!wl || ['no', 'none', 'n/a', 'na', 'nil', 'nothing', '0', '-', '—'].includes(wl)
+          || wl.startsWith('no ') || wl.startsWith('without')) w = '';
       document.getElementById('pd-warranty-text').textContent = w ? `Warranty: ${w}` : 'No seller warranty';
       warrantyBox.classList.toggle('pd-warranty-none', !w);
       // Condition grade + testing, then the seller's refurbishment notes.
