@@ -51,6 +51,19 @@ function canRequestReturn(item) {
 
 // After the seller approves a return: "I've posted it" (tracking optional).
 function returnPostedHTML(item) {
+  const ri = item.returnIssue || {};
+  if (ri.status === 'open') {
+    return `<div class="rp-box rp-hold">
+      <div class="rp-title">⏸ Refund on hold</div>
+      <div class="rp-sub">The seller says the item they received back isn't the one they sent. Sell4Life is reviewing this and may contact you. If you think it's a mistake, reply to the seller in Messages.</div>
+    </div>`;
+  }
+  if (ri.status === 'upheld') {
+    return `<div class="rp-box rp-hold">
+      <div class="rp-title">Return refused after review</div>
+      <div class="rp-sub">Sell4Life reviewed it: the item returned didn't match the one the seller sent. If you disagree, contact Sell4Life support.</div>
+    </div>`;
+  }
   const waiting = Number(item.returnApprovedQuantity || 0) - Number(item.returnQuantity || 0);
   if (!['approved', 'partially_returned'].includes(item.returnStatus) || waiting <= 0) return '';
   const rs = item.returnShipment || {};

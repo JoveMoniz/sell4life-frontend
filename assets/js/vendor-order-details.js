@@ -459,6 +459,7 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
              </div>`
           : ''}
         ${returnPostedSellerHTML(item)}
+        ${returnCheckSellerHTML(item, id)}
         ${serialBlockHTML(item, id)}
         ${historyHTML}
         ${scheduledRefundHTML}
@@ -498,6 +499,56 @@ function returnPostedSellerHTML(item) {
     : 'no tracking number given'}
     <div class="rp-seller-help">When it arrives, check it${item.shippedSerial && item.shippedSerial.number ? ' and its serial number' : ''}, then use Actions → Mark Returned.</div>
   </div>`;
+}
+
+// When an approved return arrives: check it's the unit that was sent, and
+// report it if not (the refund is then held for Sell4Life to review).
+const snKey = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function returnCheckSellerHTML(item, orderId) {
+  const ri = item.returnIssue || {};
+  if (ri.status === 'open') {
+    return `<div class="wi-box wi-open">
+      <strong>⏸ On hold: you reported the wrong item came back.</strong> Sell4Life is reviewing it. The buyer isn't refunded until then.
+      <div class="wi-detail">${ri.receivedSerial ? `Serial on what arrived: <strong class="sn-value">${escHtml(ri.receivedSerial)}</strong>` : 'No serial given'}${ri.photoId ? ` · <button type="button" class="sn-link wi-photo" data-order-id="${orderId}" data-item-id="${item._id}" data-photo-id="${ri.photoId}">View photo</button>` : ''}</div>
+      <div class="wi-detail">Your note: ${escHtml(ri.note || '')}</div>
+    </div>`;
+  }
+  if (ri.status === 'refunded' || ri.status === 'upheld') {
+    return `<div class="wi-box wi-closed">Sell4Life reviewed your wrong-item report: ${ri.status === 'refunded' ? 'the buyer was refunded' : 'your report was upheld and the return refused'}.${ri.resolutionNote ? ` Note: ${escHtml(ri.resolutionNote)}` : ''}</div>`;
+  }
+  if (item.returnStatus !== 'approved' || ['scheduled', 'processing', 'processed'].includes(item.refundStatus)) return '';
+  const sent = item.shippedSerial && item.shippedSerial.number;
+  return `<div class="wi-box" data-order-id="${orderId}" data-item-id="${item._id}" data-sent="${escHtml(snKey(sent))}">
+    <div class="wi-title">When it arrives: check it's the unit you sent</div>
+    ${sent ? `<div class="sn-form">
+        <input type="text" class="sn-input wi-input" maxlength="64" placeholder="Serial on the item that arrived" autocomplete="off" spellcheck="false">
+        <button type="button" class="sn-btn wi-scan">📷 Scan label</button>
+        <input type="file" class="wi-file" accept="image/*" capture="environment" hidden>
+      </div>
+      <div class="wi-result" aria-live="polite"></div>` : ''}
+    <button type="button" class="sn-link wi-report-open">Wrong item received?</button>
+    <div class="wi-form" hidden>
+      <textarea class="wi-note" rows="3" maxlength="1000" placeholder="What arrived? e.g. a different model, a different serial, a unit that isn't yours"></textarea>
+      <div class="wi-btns"><button type="button" class="wi-submit">Report to Sell4Life</button> <button type="button" class="sn-btn wi-cancel">Cancel</button></div>
+      <div class="sn-note">The buyer's refund is held while Sell4Life reviews your report. Keep the item and its packaging.</div>
+      <div class="sn-msg wi-msg" aria-live="polite"></div>
+    </div>
+  </div>`;
+}
+function wiCompare(box) {
+  const input = box.querySelector('.wi-input');
+  const out = box.querySelector('.wi-result');
+  if (!input || !out) return;
+  const v = snKey(input.value);
+  if (v.length < 3) { out.textContent = ''; out.className = 'wi-result'; return; }
+  if (v === box.dataset.sent) {
+    out.className = 'wi-result wi-ok';
+    out.textContent = '✓ Matches the serial you sent. Use Actions → Mark Returned.';
+  } else {
+    out.className = 'wi-result wi-bad';
+    out.textContent = "⚠ This doesn't match the serial you sent. If it isn't your unit, report it below.";
+    box.querySelector('.wi-form').hidden = false;
+  }
 }
 
 function serialBlockHTML(item, orderId) {
@@ -1383,3 +1434,77 @@ document.addEventListener('click', async (e) => {
    INIT
 ====================================================== */
 loadOrder();
+
+/* ======================================================
+   WRONG ITEM RECEIVED — check the serial of what arrived, report if wrong
+====================================================== */
+document.addEventListener('input', (e) => {
+  if (!e.target.classList || !e.target.classList.contains('wi-input')) return;
+  wiCompare(e.target.closest('.wi-box'));
+});
+document.addEventListener('click', async (e) => {
+  const photoBtn = e.target.closest('.wi-photo');
+  if (photoBtn) {
+    const win = window.open('', '_blank');
+    try {
+      const res = await authFetch(`${API_BASE}/vendor/orders/${photoBtn.dataset.orderId}/items/${photoBtn.dataset.itemId}/serial/photo/${photoBtn.dataset.photoId}`);
+      if (!res.ok) throw new Error();
+      const url = URL.createObjectURL(await res.blob());
+      if (win) win.location.href = url; else window.location.href = url;
+    } catch { win?.close(); alert('Could not open the photo.'); }
+    return;
+  }
+  const box = e.target.closest('.wi-box[data-item-id]');
+  if (!box) return;
+  const form = box.querySelector('.wi-form');
+  if (e.target.closest('.wi-scan')) { box.querySelector('.wi-file')?.click(); return; }
+  if (e.target.closest('.wi-report-open')) { form.hidden = false; form.querySelector('.wi-note').focus(); return; }
+  if (e.target.closest('.wi-cancel')) { form.hidden = true; return; }
+  const submit = e.target.closest('.wi-submit');
+  if (!submit) return;
+  const note = form.querySelector('.wi-note').value.trim();
+  const msg = (t, k) => { const el = form.querySelector('.wi-msg'); el.textContent = t || ''; el.className = 'sn-msg wi-msg' + (k ? ' sn-' + k : ''); };
+  if (note.length < 5) { msg('Please describe what arrived.', 'err'); form.querySelector('.wi-note').focus(); return; }
+  const ok = await showConfirm('Report that the wrong item came back?\n\nThe buyer\'s refund will be held and Sell4Life will review it. The buyer will be told.');
+  if (!ok) return;
+  submit.disabled = true;
+  msg('Sending…');
+  try {
+    const body = { note, receivedSerial: box.querySelector('.wi-input')?.value.trim() || '' };
+    if (box.dataset.photoId) body.photoId = box.dataset.photoId;
+    const res = await authFetch(`${API_BASE}/vendor/orders/${box.dataset.orderId}/items/${box.dataset.itemId}/wrong-item`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not send the report');
+    loadOrder();
+  } catch (err) {
+    msg(err.message, 'err');
+    submit.disabled = false;
+  }
+});
+document.addEventListener('change', async (e) => {
+  if (!e.target.classList || !e.target.classList.contains('wi-file')) return;
+  const box = e.target.closest('.wi-box');
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!box || !file) return;
+  const out = box.querySelector('.wi-result');
+  const scanBtn = box.querySelector('.wi-scan');
+  scanBtn.disabled = true;
+  out.className = 'wi-result'; out.textContent = 'Reading the label…';
+  try {
+    const { image, barcode } = await window.s4lSerialPhoto(file);
+    const res = await authFetch(`${API_BASE}/vendor/orders/${box.dataset.orderId}/items/${box.dataset.itemId}/serial/photo`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, read: !barcode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not upload the photo');
+    box.dataset.photoId = data.photoId;
+    const found = barcode || (data.read && data.read.serial) || '';
+    if (found) { box.querySelector('.wi-input').value = found; wiCompare(box); }
+    else { out.className = 'wi-result'; out.textContent = "Couldn't read a serial from the photo. Type it in. The photo is kept."; box.querySelector('.wi-input').focus(); }
+  } catch (err) {
+    out.className = 'wi-result wi-bad'; out.textContent = err.message || 'Could not read the photo';
+  } finally { scanBtn.disabled = false; }
+});

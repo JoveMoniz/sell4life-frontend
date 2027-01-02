@@ -7082,3 +7082,21 @@ body.vp-marquee-active {
 .rp-wait{background:#f9fafb;border:1px dashed #d1d5db;color:#6b7280}
 .rp-posted{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a}
 .rp-seller-help{margin-top:4px;font-size:0.74rem;color:#4b5563}
+
+/* Return arrived: check the unit / wrong item report */
+.wi-box{margin-top:10px;padding:10px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:6px;font-size:0.8rem;color:#374151;max-width:520px}
+.wi-title{font-weight:600;margin-bottom:2px}
+.wi-result{margin-top:6px;font-size:0.78rem}
+.wi-result:empty{display:none}
+.wi-ok{color:#15803d}
+.wi-bad{color:#b91c1c}
+.wi-report-open{display:inline-block;margin-top:8px}
+.wi-form{margin-top:8px}
+.wi-form[hidden]{display:none}
+.wi-note{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font:inherit;font-size:0.82rem}
+.wi-btns{margin-top:6px;display:flex;gap:6px}
+.wi-submit{padding:6px 12px;background:#b91c1c;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem}
+.wi-submit:disabled{opacity:.6;cursor:wait}
+.wi-open{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+.wi-closed{background:#f9fafb;color:#4b5563}
+.wi-detail{margin-top:4px;font-size:0.76rem}

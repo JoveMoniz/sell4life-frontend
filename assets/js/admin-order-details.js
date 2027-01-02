@@ -367,6 +367,27 @@ function renderStatusHistory(order) {
 /* ================================
    LOAD ORDER
 ================================ */
+// Serials for a return: sent by the seller, given by the buyer, and what
+// the seller says arrived — with the wrong-item report when there is one.
+function adminSerialReviewHTML(item) {
+  const sent = item.shippedSerial || {};
+  const ret = item.returnSerial || {};
+  const ri = item.returnIssue || {};
+  if (!sent.number && !ret.number && !ri.status) return '';
+  const photo = (id, label) => id ? ` <button type="button" class="admin-serial-photo" data-item-id="${item._id}" data-photo-id="${id}" style="background:none;border:none;padding:0;color:#0b6b6a;text-decoration:underline;cursor:pointer;font-size:0.72rem">${label}</button>` : '';
+  const rows = [];
+  if (sent.number) rows.push(`Sent: <strong>${escHtml(sent.number)}</strong>${photo(sent.photoId, 'photo')}`);
+  if (ret.number) rows.push(`Buyer gave: <strong>${escHtml(ret.number)}</strong> ${ret.match === true ? '<span style="color:#15803d">✓ match</span>' : ret.match === false ? '<span style="color:#b91c1c">✗ mismatch</span>' : ''}${photo(ret.photoId, 'photo')}`);
+  if (ri.status) {
+    const head = ri.status === 'open' ? '<strong style="color:#b91c1c">⚠ Wrong item reported: review needed</strong>'
+      : `<strong>Wrong-item report: ${ri.status === 'refunded' ? 'buyer refunded' : 'seller upheld'}</strong>${ri.resolutionNote ? ` (${escHtml(ri.resolutionNote)})` : ''}`;
+    rows.push(head);
+    rows.push(`Arrived: <strong>${escHtml(ri.receivedSerial || 'no serial given')}</strong>${photo(ri.photoId, 'photo')}`);
+    if (ri.note) rows.push(`Seller: ${escHtml(ri.note)}`);
+  }
+  return `<div style="font-size:0.72rem;color:#374151;margin-top:4px;white-space:normal;line-height:1.45;${ri.status === 'open' ? 'padding:4px 6px;background:#fef2f2;border:1px solid #fca5a5;border-radius:4px;' : ''}">${rows.join('<br>')}</div>`;
+}
+
 async function loadOrder() {
   try {
     const res = await authFetch(`${API_BASE}/admin/orders/${orderId}`);
@@ -573,7 +594,18 @@ async function loadOrder() {
           );
         }
 
-        if (returnSt === 'approved') {
+        if (returnSt === 'approved' && item.returnIssue && item.returnIssue.status === 'open') {
+          actionBtns.push(
+            `<button class="return-issue-btn" data-decision="refund" data-item-id="${item._id}"
+              style="padding:3px 8px;background:#15803d;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.75rem;margin-right:4px">
+              Refund buyer
+            </button>`,
+            `<button class="return-issue-btn" data-decision="uphold" data-item-id="${item._id}"
+              style="padding:3px 8px;background:#b91c1c;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.75rem">
+              Uphold seller
+            </button>`
+          );
+        } else if (returnSt === 'approved') {
           const approvedQty = Number(item.returnApprovedQuantity || qty);
           const retQty      = Number(item.returnQuantity || 0);
           const remainingQty = Math.max(1, approvedQty - retQty);
@@ -796,7 +828,7 @@ async function loadOrder() {
           <td>${gbp(qty * price)}</td>
           <td>${badge('return', item.returnStatus)}${item.returnShipment && item.returnShipment.postedAt && ['approved', 'partially_returned', 'returned'].includes(item.returnStatus)
             ? `<div style="font-size:0.72rem;color:#1e3a8a;margin-top:4px;white-space:normal">Posted back ${new Date(item.returnShipment.postedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${item.returnShipment.trackingNumber ? ` · ${escHtml(item.returnShipment.trackingNumber)}${item.returnShipment.carrier ? ` (${escHtml(item.returnShipment.carrier)})` : ''}` : ' · no tracking'}</div>`
-            : ''}</td>
+            : ''}${adminSerialReviewHTML(item)}</td>
           <td>${badge('refund', item.refundStatus)}</td>
           <td style="white-space:nowrap">
             <div class="order-actions-wrapper">
@@ -1085,6 +1117,45 @@ document.addEventListener('click', async (e) => {
       loadOrder();
     } catch (err) { showAlert('Something went wrong'); }
     finally { cancelRetRefundBtn.disabled = false; }
+    return;
+  }
+
+  /* --- Serial photos --- */
+  const serialPhotoBtn = e.target.closest('.admin-serial-photo');
+  if (serialPhotoBtn) {
+    const win = window.open('', '_blank');
+    try {
+      const res = await authFetch(`${API_BASE}/admin/orders/${orderId}/items/${serialPhotoBtn.dataset.itemId}/serial/photo/${serialPhotoBtn.dataset.photoId}`);
+      if (!res.ok) throw new Error();
+      const url = URL.createObjectURL(await res.blob());
+      if (win) win.location.href = url; else window.location.href = url;
+    } catch { win?.close(); showAlert('Could not open the photo'); }
+    return;
+  }
+
+  /* --- Wrong-item review: refund buyer / uphold seller --- */
+  const issueBtn = e.target.closest('.return-issue-btn');
+  if (issueBtn) {
+    const refund = issueBtn.dataset.decision === 'refund';
+    const note = await showPrompt(
+      refund
+        ? 'Refund the buyer?\n\nThe item is marked returned and the usual refund is sent in 24 hours (you can still stop it until then).\n\nReason (shown to the buyer and seller):'
+        : 'Uphold the seller?\n\nThe return is refused and the buyer is NOT refunded. Both are told.\n\nReason (shown to the buyer and seller):',
+      refund ? 'e.g. the buyer showed proof it was the right unit' : 'e.g. photos show a different unit'
+    );
+    if (note === null) return;
+    if (note.trim().length < 3) { await showAlert('A reason is required — nothing was changed.'); return; }
+    issueBtn.disabled = true;
+    try {
+      const res = await authFetch(`${API_BASE}/admin/orders/${orderId}/items/${issueBtn.dataset.itemId}/return-issue`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: issueBtn.dataset.decision, note: note.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { await showAlert(data.error || 'Failed'); return; }
+      loadOrder();
+    } catch { showAlert('Something went wrong'); }
+    finally { issueBtn.disabled = false; }
     return;
   }
 
