@@ -7054,3 +7054,21 @@ body.vp-marquee-active {
   opacity: 1; visibility: visible; transform: translateY(0);
   transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0s;
 }
+/* Serial number at shipping (seller order details) */
+.sn-box{margin-top:12px;padding:10px 12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;font-size:0.8rem;color:#374151;max-width:520px}
+.sn-title{font-weight:600}
+.sn-opt,.sn-src{font-weight:400;color:#6b7280}
+.sn-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.sn-value{font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em}
+.sn-link{background:none;border:none;padding:0;color:#0b6b6a;text-decoration:underline;cursor:pointer;font-size:0.78rem}
+.sn-form{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sn-input{flex:1 1 180px;min-width:0;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:0.85rem;text-transform:uppercase}
+.sn-btn{padding:6px 12px;border:1px solid #0b6b6a;border-radius:4px;background:#fff;color:#0b6b6a;cursor:pointer;font-size:0.8rem;white-space:nowrap}
+.sn-btn.sn-save{background:#0b6b6a;color:#fff}
+.sn-btn:disabled{opacity:.6;cursor:wait}
+.sn-msg{margin-top:6px;font-size:0.76rem;min-height:0}
+.sn-msg:empty{display:none}
+.sn-msg.sn-ok{color:#15803d}
+.sn-msg.sn-warn{color:#b45309}
+.sn-msg.sn-err{color:#b91c1c}
+.sn-note{margin-top:6px;font-size:0.72rem;color:#9ca3af}
