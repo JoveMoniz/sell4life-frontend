@@ -458,6 +458,7 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
                <strong>${item.trackingNumber}</strong>${item.carrier ? ` via ${item.carrier}` : ''}
              </div>`
           : ''}
+        ${returnPostedSellerHTML(item)}
         ${serialBlockHTML(item, id)}
         ${historyHTML}
         ${scheduledRefundHTML}
@@ -483,6 +484,22 @@ function buildItemHTML(item, itemActions, id, paymentStatus, orderCreatedAt) {
    then Sell4Life reads the photo; the seller checks and saves.
 ====================================================== */
 const SERIAL_SOURCE_LABEL = { barcode: 'scanned barcode', photo: 'read from photo', typed: 'typed' };
+// Where an approved return is: waiting for the buyer, or posted (tracking).
+function returnPostedSellerHTML(item) {
+  const waiting = Number(item.returnApprovedQuantity || 0) - Number(item.returnQuantity || 0);
+  if (!['approved', 'partially_returned'].includes(item.returnStatus) || waiting <= 0) return '';
+  const rs = item.returnShipment || {};
+  if (!rs.postedAt) {
+    return '<div class="rp-seller rp-wait">Waiting for the buyer to post it back. You\'ll get a message when they do.</div>';
+  }
+  const when = new Date(rs.postedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `<div class="rp-seller rp-posted">📦 Buyer posted it back on <strong>${when}</strong> · ${rs.trackingNumber
+    ? `Tracking <strong class="sn-value">${escHtml(rs.trackingNumber)}</strong>${rs.carrier ? ` via ${escHtml(rs.carrier)}` : ''}`
+    : 'no tracking number given'}
+    <div class="rp-seller-help">When it arrives, check it${item.shippedSerial && item.shippedSerial.number ? ' and its serial number' : ''}, then use Actions → Mark Returned.</div>
+  </div>`;
+}
+
 function serialBlockHTML(item, orderId) {
   if (item.cjOrderId) return '';
   if (!['Processing', 'Shipped', 'Delivered'].includes(item.status)) return '';

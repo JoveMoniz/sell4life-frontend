@@ -49,6 +49,39 @@ function canRequestReturn(item) {
   );
 }
 
+// After the seller approves a return: "I've posted it" (tracking optional).
+function returnPostedHTML(item) {
+  const waiting = Number(item.returnApprovedQuantity || 0) - Number(item.returnQuantity || 0);
+  if (!['approved', 'partially_returned'].includes(item.returnStatus) || waiting <= 0) return '';
+  const rs = item.returnShipment || {};
+  const posted = !!rs.postedAt;
+  const when = posted ? new Date(rs.postedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const form = `
+    <div class="rp-form" hidden>
+      <input type="text" class="rp-track" maxlength="60" placeholder="Tracking number (recommended)" value="${escHtml(rs.trackingNumber || '')}" autocomplete="off">
+      <input type="text" class="rp-carrier" maxlength="40" placeholder="Carrier, e.g. Royal Mail" value="${escHtml(rs.carrier || '')}">
+      <div class="rp-btns">
+        <button type="button" class="rp-save">${posted ? 'Save' : 'Tell the seller'}</button>
+        <button type="button" class="rp-cancel">Cancel</button>
+      </div>
+    </div>`;
+  if (posted) {
+    return `<div class="rp-box rp-done" data-item-id="${item._id}">
+      <div>✓ You posted it on <strong>${when}</strong>${rs.trackingNumber
+        ? ` · Tracking <strong>${escHtml(rs.trackingNumber)}</strong>${rs.carrier ? ` via ${escHtml(rs.carrier)}` : ''}`
+        : ' · no tracking number'} <button type="button" class="rp-link rp-open">Edit</button></div>
+      <div class="rp-sub">The seller has been told. You'll be refunded once they receive it.</div>
+      ${form}
+    </div>`;
+  }
+  return `<div class="rp-box" data-item-id="${item._id}">
+    <div class="rp-title">Return approved: please post it back to the seller.</div>
+    <div class="rp-sub">When it's in the post, let the seller know here. A tracking number is optional but recommended: it's your proof of posting if the parcel gets lost.</div>
+    <button type="button" class="rp-btn rp-open">📦 I've posted it</button>
+    ${form}
+  </div>`;
+}
+
 function canReview(item) {
   return item.status === 'Delivered' && !!item.productId;
 }
@@ -217,6 +250,7 @@ function buildItemHTML(item) {
         ${item.returnSerial && item.returnSerial.number
           ? `<div style="font-size:0.75rem;color:#6b7280;margin-top:6px">Serial number you gave for the return: <strong>${escHtml(item.returnSerial.number)}</strong></div>`
           : ''}
+        ${returnPostedHTML(item)}
         ${itemActions}
       </div>
 
@@ -775,5 +809,51 @@ document.addEventListener('change', async (e) => {
     msg(err.message || 'Could not read the photo', 'err');
   } finally {
     scanBtn.disabled = false;
+  }
+});
+
+/* ======================================================
+   RETURN POSTED — "I've posted it" form
+====================================================== */
+document.addEventListener('click', async (e) => {
+  const box = e.target.closest('.rp-box');
+  if (!box) return;
+  const form = box.querySelector('.rp-form');
+  if (e.target.closest('.rp-open')) {
+    form.hidden = false;
+    e.target.closest('.rp-open').hidden = true;
+    form.querySelector('.rp-track').focus();
+    return;
+  }
+  if (e.target.closest('.rp-cancel')) {
+    form.hidden = true;
+    const open = box.querySelector('.rp-open'); if (open) open.hidden = false;
+    return;
+  }
+  const save = e.target.closest('.rp-save');
+  if (!save) return;
+  const trackingNumber = form.querySelector('.rp-track').value.trim();
+  const carrier = form.querySelector('.rp-carrier').value.trim();
+  if (!trackingNumber) {
+    const go = await showConfirm('Send without a tracking number?\n\nWithout one you have no proof of posting if the parcel gets lost. You can add it later with Edit.');
+    if (!go) { form.querySelector('.rp-track').focus(); return; }
+  }
+  const orderId = new URLSearchParams(window.location.search).get('id');
+  save.disabled = true;
+  const label = save.textContent;
+  save.textContent = 'Saving…';
+  try {
+    const res = await authFetch(`${API}/orders/${orderId}/items/${box.dataset.itemId}/return-posted`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackingNumber, carrier }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { await showAlert(data.error || 'Could not save. Please try again.'); return; }
+    location.reload();
+  } catch {
+    await showAlert('Something went wrong. Please try again.');
+  } finally {
+    save.disabled = false;
+    save.textContent = label;
   }
 });

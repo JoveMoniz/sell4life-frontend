@@ -794,7 +794,9 @@ async function loadOrder() {
           <td>${qty}</td>
           <td>${gbp(price)}</td>
           <td>${gbp(qty * price)}</td>
-          <td>${badge('return', item.returnStatus)}</td>
+          <td>${badge('return', item.returnStatus)}${item.returnShipment && item.returnShipment.postedAt && ['approved', 'partially_returned', 'returned'].includes(item.returnStatus)
+            ? `<div style="font-size:0.72rem;color:#1e3a8a;margin-top:4px;white-space:normal">Posted back ${new Date(item.returnShipment.postedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${item.returnShipment.trackingNumber ? ` · ${escHtml(item.returnShipment.trackingNumber)}${item.returnShipment.carrier ? ` (${escHtml(item.returnShipment.carrier)})` : ''}` : ' · no tracking'}</div>`
+            : ''}</td>
           <td>${badge('refund', item.refundStatus)}</td>
           <td style="white-space:nowrap">
             <div class="order-actions-wrapper">
