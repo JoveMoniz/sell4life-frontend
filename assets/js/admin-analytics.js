@@ -43,6 +43,19 @@ async function apiGet(path, period, extraParams) {
   return res.json();
 }
 
+// Country codes (GB, RU…) → "United Kingdom (GB)", using the browser's own
+// list of names. Unknown or empty codes are shown as they are.
+let _countryNames = null;
+try { _countryNames = new Intl.DisplayNames(['en-GB'], { type: 'region' }); } catch { /* old browser: codes only */ }
+function countryLabel(code) {
+  const c = String(code || '').trim();
+  if (!c) return '';
+  if (!/^[A-Za-z]{2}$/.test(c) || !_countryNames) return c;
+  let name = '';
+  try { name = _countryNames.of(c.toUpperCase()); } catch { /* not a country code */ }
+  return name && name.toUpperCase() !== c.toUpperCase() ? `${name} (${c.toUpperCase()})` : c;
+}
+
 function esc(str) {
   const d = document.createElement('div');
   d.textContent = str == null ? '' : String(str);
@@ -460,7 +473,7 @@ function renderCountries(rows) {
   const el = document.getElementById('an-countries');
   if (!el) return;
   if (!rows.length) { el.innerHTML = `<tr><td colspan="2" class="an-empty">No country data yet — GeoIP database not loaded, or no visits</td></tr>`; return; }
-  el.innerHTML = rows.map((r) => `<tr><td>${esc(r.country)}</td><td class="an-num">${r.visits.toLocaleString()}</td></tr>`).join('');
+  el.innerHTML = rows.map((r) => `<tr><td>${esc(countryLabel(r.country))}</td><td class="an-num">${r.visits.toLocaleString()}</td></tr>`).join('');
 }
 
 /* ======================================================
@@ -474,7 +487,7 @@ function renderCities(rows) {
     <tr>
       <td>${esc(r.city)}</td>
       <td>${esc(r.region) || '—'}</td>
-      <td>${esc(r.country)}</td>
+      <td>${esc(countryLabel(r.country))}</td>
       <td class="an-num">${r.visits.toLocaleString()}</td>
     </tr>`).join('');
 }
@@ -628,7 +641,7 @@ function renderSessions(rows) {
     return `
       <tr>
         <td>${started}</td>
-        <td>${esc(s.country) || '—'}</td>
+        <td>${esc(countryLabel(s.country)) || '—'}</td>
         <td>${esc(s.device)}${s.browser ? ` / ${esc(s.browser)}` : ''}</td>
         <td>${esc(s.entryPage) || '—'}${(!s.loggedIn && isGatedAccountPath(s.entryPage)) ? GATED_NOTE : ''}</td>
         <td>${esc(STAGE_LABELS[stage] || '—')}</td>
@@ -861,7 +874,7 @@ function liveRowHtml(v, opts = {}) {
     v.utmCampaign ? `<div class="an-live-sub">${esc(v.utmCampaign)}${v.utmSource ? ` (${esc(v.utmSource)})` : ''}</div>`
       : v.referrerDomain ? `<div class="an-live-sub">${esc(v.referrerDomain)}</div>` : ''}`;
 
-  const place = [v.city, v.country].filter(Boolean).join(', ');
+  const place = [v.city, countryLabel(v.country)].filter(Boolean).join(', ');
   const device = opts.device || `${esc(v.device || '—')}${v.browser || v.os ? `<div class="an-live-sub">${esc([v.browser, v.os].filter(Boolean).join(' · '))}</div>` : ''}`;
 
   return `
