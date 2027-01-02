@@ -2631,31 +2631,6 @@ function numOrUndef(id) {
 }
 
 // Refurbished sellers must state a warranty to publish (drafts may skip it).
-const WARRANTY_MSG = 'Add a Warranty Period before publishing, for example "90 days", "1 year" or "No warranty". You can save it as a draft without one.';
-function warrantyMissing(active) {
-  return localStorage.getItem('s4l_vendorType') === 'refurbished' && active
-    && !!document.getElementById('refurb-warranty')
-    && !(document.getElementById('refurb-warranty').value || '').trim();
-}
-function showWarrantyError(msg) {
-  const input = document.getElementById('refurb-warranty');
-  if (!input) return;
-  let err = document.getElementById('refurb-warranty-err');
-  if (!err) {
-    err = document.createElement('p');
-    err.id = 'refurb-warranty-err';
-    err.setAttribute('role', 'alert');
-    err.style.cssText = 'color:#b91c1c;font-size:13px;font-weight:600;margin:6px 0 0;line-height:1.4';
-    input.insertAdjacentElement('afterend', err);
-    input.addEventListener('input', () => {
-      if (input.value.trim()) { err.remove(); input.style.borderColor = ''; }
-    });
-  }
-  err.textContent = msg || WARRANTY_MSG;
-  input.style.borderColor = '#b91c1c';
-  input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  input.focus({ preventScroll: true });
-}
 
 function val(id) {
   return document.getElementById(id)?.value.trim() || '';
@@ -3030,9 +3005,6 @@ if (form) {
     if (document.getElementById('product-shipping-mode')?.value === 'charge' && !(product.shippingCost > 0)) {
       window.showToast?.('Enter a shipping cost, or choose Free/Collection instead', 'error'); reset(btn); return;
     }
-    if (warrantyMissing(active)) {
-      showWarrantyError(); window.showToast?.('Add a Warranty Period to publish', 'error'); reset(btn); return;
-    }
 
     try {
       const res = await fetch(`${window.API_BASE}/products/${productId}`, {
@@ -3045,7 +3017,6 @@ if (form) {
       });
 
       const data = await res.json();
-      if (!res.ok && data.field === 'warrantyPeriod') showWarrantyError(data.error);
       if (!res.ok) throw new Error(data.error || 'Update failed');
 
       window.showToast?.('Product saved!');
